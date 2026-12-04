@@ -80,6 +80,8 @@ const LISTE_FERMEE = new Set([
   'fonda/engine/frequence.js', 'fonda/engine/frequence.test.js',
   // Moteur A, module 4 (décision d'Éric, 2026-12-04, CDC §21.8) : promotion, hors parcours de relecture.
   'fonda/engine/promotion.js', 'fonda/engine/promotion.test.js',
+  // Moteur A, module 5 (décision d'Éric, 2026-12-04, CDC §21.8) : composition du menu, hors parcours de relecture.
+  'fonda/engine/menu.js', 'fonda/engine/menu.test.js',
 ]);
 // orchestrer-lots.test.js (décision d'Éric, P1) : SEULE substitution autorisée = la ligne d'empreinte
 // de signer-cloture.js du tripwire + le commentaire qui l'explique ; comparaison OCTET POUR OCTET.
