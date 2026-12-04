@@ -59,6 +59,17 @@
 - **Acquisition** : le palier nF est **vert et stable** (mêmes 2 passes) → la notion est **acquise** ; elle sort du rythme normal (espacement maximal du PRD §8).
 - Une « passe » = une occurrence servie de la (notion, palier), **interniveau** (§1), ayant atteint le seuil du §2.
 
+## 4 bis. Module 4 — promotion / acquisition par (notion, palier)
+
+- **Signature** : `promouvoir({ couleurs, agregation, referentiel, etat_precedent }) → { periode_id, paliers, ignores }` ; exports `promouvoir`, `PASSES_JALON = 2`. Chaque élément : `{ notion_id, palier, passes_vertes, jalon, occurrence_prise_en_compte }`, un par (notion, palier) du référentiel, triés comme au §3 bis. `periode_id` = celui des couleurs (doit égaler celui de l'agrégation).
+- **Module PARALLÈLE au module 3** : mêmes entrées, même patron (Map imbriquées, fail-fast, tri, zéro horloge), aucune dépendance à `frequence.js` ni à sa sortie.
+- **Mémoire : même brique d'historique qu'au §3 ter (2e consommateur après le module 3, avant le module 6)** : `etat_precedent` = sortie complète du passage précédent, réinjectée telle quelle (`{ periode_id, paliers, ignores }`) ; `null` ou absente au premier passage. Sans élément d'état : `{ passes_vertes: 0, jalon: false, occurrence_prise_en_compte: null }`. Son `periode_id` n'est pas lu : la mémoire traverse les périodes.
+- **Une passe par nouvelle occurrence servie** : même verrou qu'au §3 ter (source `stats_cartes` **et** occurrence courante de l'agrégation strictement postérieure à celle prise en compte ; compteurs de l'occurrence non lus). Sinon (rejeu, occurrence antérieure, aucune entrée, sous le seuil) : l'état est **reporté** tel quel.
+- **Passe servie** : `occurrence_prise_en_compte` = l'occurrence ; vert → `passes_vertes = min(passes_vertes + 1, 2)` ; ambre ou rouge → `passes_vertes = 0` ; `jalon = jalon précédent OU passes_vertes ≥ 2`. Les « 2 passes consécutives » du §4 s'entendent parmi les passes **servies** : une période sans nouvelle occurrence ne remet pas à 0, seule une passe servie non verte le fait.
+- **Jalon collant** : une fois vrai, il le reste (pas de dépromotion), même si `passes_vertes` retombe à 0. nI : jalon = **promu** ; nF : jalon = **acquis**.
+- **Hors module 4 : l'application des jalons relève du module 5** : ne programmer le nF que si le nI est promu ; notion acquise → espacement maximal (PRD §8) et libération de budget.
+- **Entrées de confiance, fail-fast** (`TypeError`, comme au §3 ter ; seuls les champs lus sont contrôlés : ni `frequence_base_semaines` ni `priorite_initiale`). État : `passes_vertes` entier de {0, 1, 2}, `jalon` booléen strict, occurrence `null` ou `AAAA-wSS`, et **refus des états impossibles** (qu'aucune sortie du module ne produit) : `passes_vertes` 2 avec `jalon` faux ; `passes_vertes` > 0 ou `jalon` vrai avec occurrence `null`. Comptés et non levés : entrée d'agrégation et élément d'état bien formés hors référentiel. Mêmes dettes assumées qu'au §3 ter (lecture unique, prototypes exotiques). Contrat détaillé : `fonda/engine/promotion.test.js`.
+
 ## 5. Rouge persistante et plancher de couverture
 
 - **Rouge persistante** (déclencheur du ⬛ « épuisement », PRD §9) : **moyenne < 50 % sur 3 périodes servies** (périodes où la notion a effectivement été servie et a atteint le seuil du §2), **et** seuil de tentatives atteint.
