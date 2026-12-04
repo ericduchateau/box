@@ -75,6 +75,48 @@
 - **Rouge persistante** (déclencheur du ⬛ « épuisement », PRD §9) : **moyenne < 50 % sur 3 périodes servies** (périodes où la notion a effectivement été servie et a atteint le seuil du §2), **et** seuil de tentatives atteint.
 - **Plancher de couverture** : une notion **différée ≥ 2 périodes** (due mais non servie, faute de budget) **remonte en priorité** dans le menu suivant, dans la limite du budget (PRD §8).
 
+## 5 bis. Module 5 — composition du menu de la semaine cible
+
+- **Signature** : `composer({ frequences, promotions, couleurs, referentiel, calendrier, catalogue }) → { periode_id, semaine_cible, menu, candidats_trou, ignores }` ; exports `composer`, `INTERVALLE_ACQUISE = 8` (plafond de l'échelle du §3 ter), `PERIODES_PLANCHER = 2`. `periode_id` = celui des sorties des modules 2, 3 et 4 (les trois doivent être égaux).
+- **Pas de mémoire propre** : le **calendrier** est la mémoire du service passé. Seules les entrées `publie` comptent comme servies (une entrée `planifie` n'a jamais été jouée). Une notion servie dans une bande l'est pour toutes : la même notion, au même palier et avec le même `set_id`, est servie à toutes les bandes actives (modèle interniveau, §1).
+- **Semaine cible** : le lundi qui suit la **dernière semaine** de `calendrier.semaines` ; s'il tombe hors de toute période (vacances), le lundi de début de la période suivante ; un calendrier sans semaine donne le début de la première période ; au-delà de la dernière période, `semaine_cible` vaut `null` (menu et trous vides). Forme : `{ du, au, iso_week, periode_id }`, avec `au = du + 4`. **Aucune horloge** : la cible dérive du calendrier seul, et les dates sont calculées en arithmétique entière. Rattraper un cron manqué relève de l'orchestration (module 7).
+- **Semaines de classe** : tout écart se compte en **lundis compris dans une période** `[du, au]` ; les semaines de vacances ne comptent pas.
+- **Palier courant** (jalons du §4 bis) : le premier palier de la notion, dans l'ordre nI puis nF et à partir de `palier_amorce`, dont le jalon est faux. Si tous les jalons sont vrais, la notion est **acquise** : son palier courant est le dernier (nF), son intervalle est forcé à `INTERVALLE_ACQUISE`, et elle ne prend une place qu'**à défaut** de notion non acquise programmable dans sa matière (libération de budget, PRD §8).
+- **Dû** : une notion jamais servie au palier courant est due. Sinon, elle est due si le nombre de semaines de classe dans ]dernière servie, cible] est **≥ `intervalle_semaines`** (§3 ter) du palier courant.
+- **Programmable** : due **et** au moins un lot du catalogue pour (notion, palier courant). Une notion due **sans lot** va dans `candidats_trou` (`{ notion_id, matiere, palier }`, matière d'entrée du module 6) et n'est pas programmée. **Choix du lot** : on reprend le `set_id` de la dernière semaine servie s'il est encore au catalogue, pour garder les cartes communes du Δ (§3) ; sinon on prend le plus grand `set_id` par unités de code. Si la dernière semaine servie porte **plusieurs lots** de la même (notion, palier), par exemple selon la bande (calendrier antérieur au modèle interniveau), on prend le plus grand d'entre eux encore au catalogue, par unités de code.
+- **Plancher de couverture (§5)** :
+  - l'**échéance** est la k-ième semaine de classe après la dernière servie, avec k = l'intervalle ; une notion jamais servie est différée depuis le début du calendrier ;
+  - une semaine est **différée** si elle tombe à l'échéance ou après, et si elle a au moins une entrée publiée ;
+  - le plancher s'applique si les semaines différées couvrent au moins `PERIODES_PLANCHER` périodes distinctes ;
+  - une notion acquise n'a jamais le plancher.
+- **Priorité**, une notion retenue par matière. Critères appliqués dans l'ordre, chacun départageant les ex aequo du précédent :
+  1. plancher ;
+  2. notion non acquise avant notion acquise ;
+  3. couleur du palier courant : rouge > ambre > vert > gris ;
+  4. `priorite_initiale` : rouge > ambre > vert > absente ;
+  5. retard, compté en semaines de classe au-delà de l'intervalle ; une notion jamais servie est la plus en retard ;
+  6. `notion_id`, par unités de code.
+- **Menu** : `[{ bande, entrees }]`, une ligne par bande active (clés de `periodes[cible].bandes`, triées par unités de code).
+  - Chaque bande reçoit la même liste d'entrées : au plus 1 en maths et 1 en français (budget du PRD §3.3), triées par matière.
+  - Forme d'une entrée : `{ notion_id, matiere, palier, difficulte: { valeur, source }, set_id }`. `difficulte` reprend la couleur du palier courant (§3 bis) ; le statut `publie` est ajouté par le module 7.
+  - Si la période cible n'a aucune bande active, le menu est vide.
+- **`ignores`** :
+  - `calendrier_hors_referentiel` et `catalogue_hors_referentiel` comptent les éléments bien formés hors référentiel ;
+  - `non_retenus` donne une ligne `{ notion_id, palier, motif }` par notion non retenue, triée par `notion_id`. Motifs : `pas_due`, `sans_fiche`, `priorite_perdue` ou `aucune_bande`.
+- **Entrées de confiance, fail-fast** (`TypeError`), comme au §3 ter ; seuls les champs lus sont contrôlés.
+  - **Référentiel** : `id`, `paliers`, `matiere` ∈ {`français`, `maths`}, `palier_amorce` présent dans `paliers`, `priorite_initiale` absente ou ∈ {rouge, ambre, vert}.
+  - **Sorties des modules 2, 3 et 4** : exactement un élément par (notion, palier) du référentiel, avec un intervalle sur l'échelle, un jalon booléen strict et une couleur et une source dans leur domaine ; `gris` avec la source `stats_cartes` est refusé, comme aux modules 3 et 4.
+  - **Calendrier** :
+    - périodes non vides, d'`id` unique, commençant un **lundi** et finissant un **vendredi** (une période tronquée lève, au lieu de produire une semaine cible qui en déborderait), triées, sans chevauchement, avec des `bandes` sous forme d'objet ;
+    - semaines triées et sans doublon, chacune un lundi situé dans sa période ;
+    - entrées au `statut` ∈ {`publie`, `planifie`}, avec `set_id` si `publie`.
+  - **Catalogue** : `set_id` unique et non vide.
+- **Hors module 5** : les **notions exclues** de la génération (`NOTIONS_EXCLUES_FIGURES`) ne sont pas consultées : le module 5 reste agnostique et, sans lot, elles remontent dans `candidats_trou`. **Leur sort (filtrage avant le Moteur B ou non) est renvoyé au cadrage du module 6.** Le ⬛ et la rouge persistante relèvent du module 6 ; l'écriture de `calendar.json` relève du module 7. Contrat détaillé : `fonda/engine/menu.test.js` (figé le 2026-12-04).
+- **Dette assumée (contrat figé le 2026-12-04)** :
+  - *Rotation de lot pour la variété (PRD §9).* Reprendre le lot de la dernière semaine servie sert la continuité du Δ (cartes communes, §3), mais ne fait jamais tourner les lots d'une même (notion, palier). Il faudra réconcilier plus tard cette continuité avec la variété voulue par le §9.
+  - *Bornes de dates et horloge (relecture Codex, 2026-12-04 ; aucun changement moteur).* Les années 0001 à 0999 sont rejetées, faute de compléter l'année sur 4 chiffres ; l'enjeu scolaire est nul. Comme aux modules 2 et 3, une horloge lue **au chargement** du module ne serait pas détectée, car le piège sur `Date` n'agit qu'après l'import ; le module n'en lit aucune.
+  - *`difficulte.valeur: "gris"`.* Le module 5 reprend la couleur du module 2, qui peut être `gris` quand `priorite_initiale` est absente. Le validateur de `calendar.json` n'accepte que rouge, ambre et vert. La réconciliation se fera au module 7 ; aucune notion actuelle n'est concernée.
+
 ## 6. Événements et `defi_id` : du groupe au niveau
 
 - L'événement porte **`niveau`** (6e, 5e, 4e, 3e) au lieu de **`grp`** (classe). La couleur, le seuil et le Δ se calculent par **(notion, palier), interniveau** (§1) ; le niveau sert au **tableau de bord**.
