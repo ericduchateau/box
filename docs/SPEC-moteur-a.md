@@ -117,6 +117,40 @@
   - *Bornes de dates et horloge (relecture Codex, 2026-12-04 ; aucun changement moteur).* Les années 0001 à 0999 sont rejetées, faute de compléter l'année sur 4 chiffres ; l'enjeu scolaire est nul. Comme aux modules 2 et 3, une horloge lue **au chargement** du module ne serait pas détectée, car le piège sur `Date` n'agit qu'après l'import ; le module n'en lit aucune.
   - *`difficulte.valeur: "gris"`.* Le module 5 reprend la couleur du module 2, qui peut être `gris` quand `priorite_initiale` est absente. Le validateur de `calendar.json` n'accepte que rouge, ambre et vert. La réconciliation se fera au module 7 ; aucune notion actuelle n'est concernée.
 
+## 5 ter. Module 6 — détection des trous ⬛ par (notion, palier)
+
+- **Signature** : `detecterTrous({ candidats_trou, agregation, referentiel, etat_precedent }) → { periode_id, trous, hors_format, historique, ignores }` ; exports `detecterTrous`, `PERIODES_PERSISTANCE = 3`. `periode_id` = celui de l'agrégation (passe-plat ; `null` avant la première période). Pas de couleur en entrée : la rouge persistante est une condition de **taux**.
+- **Périmètre** : produire la liste ⬛ **uniquement**. Le module n'appelle pas le Moteur B et n'écrit pas `coverage.json`. La déduplication côté B (relecture groupée en fin de période) est hors module 6.
+- **Trou structurel** : chaque (notion, palier) du tableau `candidats_trou` du module 5 (§5 bis). On lui fait confiance : le dû-sans-fiche n'est pas recalculé.
+- **Trou par épuisement (rouge persistante, §5)** : la (notion, palier) compte `PERIODES_PERSISTANCE` périodes **servies** dans l'historique mis à jour, et la **moyenne simple** de leurs taux (non pondérée par le nombre de réponses) est **< 0,5**.
+  - « Servie » = `seuil_atteint` de l'agrégation (25 réponses, §2) : une notion non essayée n'est jamais épuisée (PRD §9).
+  - Moins de 3 périodes servies : pas d'épuisement. C'est une moyenne, pas une série : une période verte au milieu ne l'empêche pas.
+  - Comparaison **exacte en entiers** (taux = `n_reussites / n_reponses`) : 0,5 pile n'est pas rouge, et aucun arrondi flottant ne tranche (13/30 + 22/30 + 10/30 = 1,5 exactement).
+- **Exclusifs** : une (notion, palier) porte au plus un trou ; le structurel l'emporte (sans fiche, il faut générer de toute façon).
+- **Palier** : chaque (notion, palier) est jugée pour elle-même, d'après ses propres entrées d'agrégation servies ; nI et nF peuvent être épuisés indépendamment.
+- **Hors format** : une notion `exploitable_fonda: false` (`referentiel.json`, donnée curée avec `raison_non_exploitable`) n'est **jamais** un trou. Son trou éventuel, quel qu'en soit le type, va dans `hors_format`. `exploitable_fonda` absent vaut `true`.
+- **Mémoire : brique d'historique (3e consommateur, après les modules 3 et 4)** : `etat_precedent` = sortie complète du passage précédent, réinjectée telle quelle ; `null` ou absente au premier passage ; seul `historique` est lu.
+  - Par (notion, palier) : au plus 3 relevés `{ periode_id, n_reponses, n_reussites }`, du plus ancien au plus récent, identifiés par `periode_id`.
+  - Période courante **déjà présente** : son relevé est **remplacé en place**. Le rejeu et le cumul en cours de période ne la comptent donc jamais deux fois. Si elle n'est plus servie, son relevé est retiré.
+  - Période courante **absente et servie** : ajoutée en fin ; la fenêtre glisse et garde les 3 plus récentes. Non servie : historique reporté tel quel.
+  - `agregation.periode_id` `null` : historique reporté tel quel. Pendant les vacances, le module 1 donne la dernière période commencée : rien ne bouge.
+  - Une (notion, palier) sans relevé n'apparaît pas dans `historique`. Les compteurs (et non le taux) sont gardés : le calcul reste exact.
+- **Sortie** : `trous` et `hors_format` = `[{ notion_id, palier, type }]`, `type` ∈ {`structurel`, `epuisement`} ; `historique` = `[{ notion_id, palier, periodes }]`. Tri : `notion_id` par unités de code, puis nI avant nF.
+- **Entrées de confiance, fail-fast** (`TypeError`), comme au §3 ter ; seuls les champs lus sont contrôlés.
+  - **Référentiel** : `id`, `paliers`, `exploitable_fonda` absent ou booléen.
+  - **`candidats_trou`** : tableau, éléments avec `notion_id` et `palier` valides, sans doublon. Un candidat hors référentiel lève : il vient du module 5, avec le même référentiel.
+  - **Agrégation** : `periode_id` `null` ou chaîne non vide ; entrées avec `seuil_atteint` booléen strict, compteurs entiers **sûrs** (`Number.isSafeInteger` : au-delà de 2^53, le JSON lu a déjà pu être arrondi) ≥ 0 et `n_reussites ≤ n_reponses` ; seuil atteint à 0 réponse refusé ; entrée servie avec `periode_id` `null` refusée ; doublon refusé.
+  - **État** : `historique` tableau ; 1 à 3 relevés par élément, sans case vide (tous les indices sont vérifiés, y compris hors référentiel) ni `periode_id` en double ; `n_reponses` entier sûr > 0 ; `n_reussites` entier sûr entre 0 et `n_reponses` ; doublon refusé.
+  - Comptés et non levés : entrée d'agrégation bien formée hors référentiel (`ignores.hors_referentiel`) ; élément d'historique bien formé hors référentiel (`ignores.etat_hors_referentiel`, son relevé est abandonné).
+- **Dette assumée** :
+  - *Source unique des exclusions.* `fonda/scripts/generer-lot-fonda.js` garde son propre ensemble `NOTIONS_EXCLUES_FIGURES`. Un test du contrat vérifie qu'il est égal aux notions `exploitable_fonda: false` du référentiel. Il faudra converger plus tard le script vers ce champ.
+  - *Validation de `referentiel.json`.* `validate.js` accepte le nouveau champ sans le contrôler (champs inconnus ignorés). Le contrôle de forme (booléen ; `false` ⇔ raison non vide) vit dans `trou.test.js`, car `validate.js` est hors de la liste fermée du témoin ; à déplacer plus tard vers `validate.js`, par un amendement du témoin.
+  - *Intégration de l'épuisement sur toute la chaîne.* Le test d'intégration sur les données réelles (`agreger → … → composer → detecterTrous`) part d'événements vides : il prouve le trajet des trous structurels et des exclusions, pas celui des compteurs jusqu'à l'épuisement. Celui-ci est prouvé par le bout en bout `agreger → detecterTrous` sur 3 périodes ; un scénario sur toute la chaîne reste à ajouter.
+  - *Ordre et complétude des passages (garantie d'orchestration, module 7).* Une période absente de l'historique s'ajoute **en fin** : un passage ancien rejoué après son éviction deviendrait le relevé le plus récent, et une période entièrement manquée (aucun passage) n'est jamais reconstruite. Le module 7 doit garantir des passages dans l'ordre et sans période sautée.
+  - ⚠️ *Risque pluriannuel : périodes non datées à l'année (à régler au module 7).* Un relevé est identifié par `periode_id` seul (`P2`…). Réinjecter l'état d'une année scolaire dans la suivante ferait **remplacer** le `P2` de l'an passé par le nouveau, comme un rejeu, au lieu d'ajouter une période : l'épuisement serait jugé sur un historique faux. Le module 7 devra trancher avant la rentrée 2027 : état séparé par année scolaire, ou réinitialisation de l'historique à la rentrée.
+  - Mêmes dettes qu'au §3 ter (lecture unique, prototypes exotiques) et qu'aux modules 2 et 3 (horloge au chargement).
+- Contrat détaillé : `fonda/engine/trou.test.js`.
+
 ## 6. Événements et `defi_id` : du groupe au niveau
 
 - L'événement porte **`niveau`** (6e, 5e, 4e, 3e) au lieu de **`grp`** (classe). La couleur, le seuil et le Δ se calculent par **(notion, palier), interniveau** (§1) ; le niveau sert au **tableau de bord**.

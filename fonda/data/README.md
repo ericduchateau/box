@@ -21,6 +21,7 @@ Convention d'id de notion : `{matiere}.{slug}`, `matiere` ∈ `fr` | `maths`, `s
 | `palier_amorce` | string (`"nI"` \| `"nF"`) | **changement de type** : v1 en faisait un tableau (`["nI","nF"]` ou `["nI"]`) ; v2 en fait une chaîne unique — un seul palier d'amorce par notion. Doit être présent dans `paliers`. |
 | `priorite_initiale` | `"rouge"` \| `"ambre"` \| `"vert"` | **enum changé** : `"gris"` (v1) a disparu, remplacé par `"rouge"` (sévérité la plus forte) ; `"vert"` ajouté (notion déjà satisfaisante au diagnostic). C'est la sévérité du **diagnostic de départ**, pas la couleur live du dispositif (celle-ci viendra de l'usage réel des cartes BOX). |
 | `frequence_base_semaines` | int | inchangé |
+| `exploitable_fonda` | booléen, **facultatif** (absent = `true`) | **nouveau (2026-12-05)** — `false` = notion injouable en carte texte, accompagnée de `raison_non_exploitable` (chaîne non vide). Lu par le Moteur A, module 6 : une notion non exploitable n'est jamais un trou ⬛ (`hors_format`). Doit rester égal à `NOTIONS_EXCLUES_FIGURES` de `generer-lot-fonda.js` (test du module 6) jusqu'à la convergence vers ce champ comme source unique. |
 
 **Retirés du contrat v2** (champs de l'ancien seed, plus validés — peuvent être absents sans erreur) :
 - `categorie` → remplacé conceptuellement par `axe` (regroupement pédagogique, pas juste une famille de matière).
