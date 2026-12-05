@@ -51,6 +51,8 @@
       "paliers": ["nI", "nF"],
       "palier_amorce": "nI",
       "frequence_base_semaines": 4,
+      "exploitable_fonda": false,
+      "raison_non_exploitable": "suspendue — domaine documents composites : seule la face texte↔tableau est jouable sans visuel, couverture jugée insuffisante (décision Éric 2026-11-02)",
       "note": "Notion transversale (axe Représenter), routée côté français pour la relecture (face lecture/mise en relation). La face algébrique figure->expression est traitée en géométrie."
     },
     {
@@ -73,6 +75,8 @@
       "paliers": ["nI", "nF"],
       "palier_amorce": "nI",
       "frequence_base_semaines": 4,
+      "exploitable_fonda": false,
+      "raison_non_exploitable": "items intrinsèquement géométriques (aires/périmètres de figures) — nécessitent de voir la figure, pas seulement de lire un énoncé",
       "note": "Domaine le plus faible du diagnostic : 6,5 % satisfaisant, 65,4 % 'à besoins'. Avait été sous-pondéré (gris) dans le seed national — le diagnostic local le remonte en priorité maximale."
     },
     {
@@ -192,6 +196,8 @@
       "paliers": ["nI", "nF"],
       "palier_amorce": "nI",
       "frequence_base_semaines": 4,
+      "exploitable_fonda": false,
+      "raison_non_exploitable": "injouable sans document composite (règle 7)",
       "note": "Notion transversale, routée côté maths pour la relecture (composante scientifique/composite) ; disciplines = toutes."
     },
     {
