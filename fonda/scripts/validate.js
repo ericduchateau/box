@@ -412,8 +412,12 @@ function validateDashboard() {
     assert(isArray(data.par_groupe), '"par_groupe" doit être un tableau');
     assert(data.agrege_etablissement && typeof data.agrege_etablissement === 'object', '"agrege_etablissement" doit être un objet');
     const adoption = data.agrege_etablissement.adoption || {};
-    ['n_profs', 'n_matieres', 'n_jeux', 'n_revisions'].forEach((k) => {
+    ['n_matieres', 'n_revisions'].forEach((k) => {
       assert(isInt(adoption[k]), `agrege_etablissement.adoption.${k} doit être un entier`);
+    });
+    // Non calculables depuis des événements anonymes (SPEC Moteur A §5 quater) : null honnête admis.
+    ['n_profs', 'n_jeux'].forEach((k) => {
+      assert(isInt(adoption[k]) || adoption[k] === null, `agrege_etablissement.adoption.${k} doit être un entier ou null`);
     });
     assert(isArray(data.agrege_etablissement.delta_par_notion), '"agrege_etablissement.delta_par_notion" doit être un tableau');
   });
