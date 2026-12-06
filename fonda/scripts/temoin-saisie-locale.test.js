@@ -88,6 +88,14 @@ const LISTE_FERMEE = new Set([
   // validateDashboard (n_profs / n_jeux : entier ou null), hors parcours de relecture.
   'fonda/engine/orchestration.js', 'fonda/engine/orchestration.test.js',
   'fonda/scripts/moteur-a.js', 'fonda/scripts/moteur-a.test.js', 'fonda/scripts/validate.js',
+  // Mise en service, sous-étape a (décision d'Éric, 2026-12-06, CDC §21.8) : migration du defi_id et
+  // de l'événement vers le niveau (SPEC-moteur-a §6) — émission, liens, page, validateur ; hors
+  // parcours de relecture.
+  'fonda/engine/evenements.js', 'fonda/engine/evenements.test.js',
+  'fonda/engine/liens.js', 'fonda/engine/liens.test.js',
+  'fonda/engine/emission.js', 'fonda/engine/emission.test.js',
+  'fonda/page/bootstrap.js', 'fonda/page/bootstrap.test.js',
+  'fonda/scripts/validate.test.js',
 ]);
 // orchestrer-lots.test.js (décision d'Éric, P1) : SEULE substitution autorisée = la ligne d'empreinte
 // de signer-cloture.js du tripwire + le commentaire qui l'explique ; comparaison OCTET POUR OCTET.
