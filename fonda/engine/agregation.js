@@ -20,8 +20,8 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TS = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(?:Z|([+-])(\d{2}):(\d{2}))$/;
 // Grammaire cible du defi_id (SPEC §6). Le segment niveau est une MÉTADONNÉE : il doit être un
 // token réel, mais event.niveau fait foi (décision 1b = B : un désaccord n'invalide pas).
-// DETTE (SPEC §6) : liens.js (genererDefiId) émet encore l'ancien format {grp} sans palier ; ces
-// liens sont rejetés ici tant que le générateur n'a pas migré.
+// Même motif que DEFI_ID_PATTERN de fonda/engine/evenements.js (générateur et émetteur, migrés
+// en sous-étape a de la mise en service) et que le Code node n8n de collecte : à garder identiques.
 const DEFI = /^defi_(\d{4})-w(\d{1,2})_(6e|5e|4e|3e)_([a-z0-9-]+)_(nI|nF)$/;
 const MS_JOUR = 86400000;
 

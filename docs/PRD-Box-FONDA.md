@@ -103,8 +103,8 @@ event = {
 ```
 - Bandes : `c3` = 6e, `c4-milieu` = 5e + 4e, `c4-fin` = 3e. Une semaine porte au plus une fiche de maths et une de français par bande.
 - Une entrée **planifiée** (programme connu, fiche pas encore produite) n'a pas de `set_id` : case grisée, jamais de lien ni de défi.
-- Le `defi_id` n'est pas stocké : il est dérivé à la génération des liens (`fonda/engine/liens.js`). Format cible : `defi_{annee}-w{semaine}_{niveau}_{slug}_{palier}`, année validée à la résolution (`docs/SPEC-moteur-a.md` §6) ; format actuel du code, à migrer : `defi_{annee}-w{semaine}_{grp}_{slug}`. `niveau_cible` (v1) reste lu pour compatibilité.
-- Pages : `?fonda=1` = « Notions de la semaine » (vue principale, atteinte par le switch BOX) ; `?fonda=1&page=calendrier` = affichage par période. L'accès enseignant aux liens par classe passe par « Défis par classe » sur l'accueil (un clic de plus qu'avant, assumé : décision du 2026-10-27).
+- Le `defi_id` n'est pas stocké : il est dérivé à la génération des liens (`fonda/engine/liens.js`), **un lien par niveau** et par entrée publiée, partagé par toutes les classes du niveau. Format : `defi_{annee}-w{semaine}_{niveau}_{slug}_{palier}` (`docs/SPEC-moteur-a.md` §6) ; `annee` = année ISO de la semaine (celle de son jeudi), validée à la résolution. `niveau_cible` (v1) reste lu pour compatibilité.
+- Pages : `?fonda=1` = « Notions de la semaine » (vue principale, atteinte par le switch BOX) ; `?fonda=1&page=calendrier` = affichage par période. L'accès enseignant aux liens du niveau passe par « Défis de la semaine » sur l'accueil (un clic de plus qu'avant, assumé : décision du 2026-10-27).
 
 ### 3.4 `coverage.json` (état par notion)
 ```
