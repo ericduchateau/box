@@ -1,7 +1,6 @@
-// Suite de tests — liens par classe + résolution de défi, Box-FONDA (T4).
-// Référence : docs/PRD-Box-FONDA.md §3.3, §4, §6 ; AGENTS.md G1/G7.
-// Écrite AVANT l'implémentation (fonda/engine/liens.js), conformément à la méthode
-// imposée. Zéro dépendance : test runner natif Node.
+// Suite de tests — liens par niveau + résolution de défi, Box-FONDA (T4).
+// Référence : docs/PRD-Box-FONDA.md §3.3, §4 ; docs/SPEC-moteur-a.md §6 (grammaire du
+// defi_id) ; AGENTS.md G1/G7. Zéro dépendance : test runner natif Node.
 //
 // Usage : node --test fonda/engine/liens.test.js
 
@@ -11,28 +10,28 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   extraireNotionSlug,
-  classesDuNiveau,
+  anneeIsoDeLaSemaine,
   genererDefiId,
   genererLiensNiveau,
   resoudreContexteDefi,
 } = require('./liens.js');
-const { parserDefiId, extraireGrpDepuisDefiId } = require('./evenements.js');
+const liensModule = require('./liens.js');
+const { parserDefiId } = require('./evenements.js');
 
-const CLASSES = require('../data/classes.json');
 const REFERENTIEL = require('../data/referentiel.json');
 
-// --- Fixture calendrier synthétique (PRD §3.3) — calendar.json réel est vide tant
-// que le Moteur A (Lot 2) n'existe pas ; cette fixture simule une semaine programmée.
+// --- Fixture calendrier synthétique (PRD §3.3, v1 : niveau_cible) ---------------------
 const SEMAINE_41 = {
   iso_week: 41,
   du: '2026-10-05',
   au: '2026-10-11',
   entrees: [
-    { defi_id: null, notion_id: 'maths.resolution-problemes', matiere: 'maths', palier: 'nI', niveau_cible: '6e', set_id: 'box_fonda_test01' },
-    { defi_id: null, notion_id: 'fr.orthographe', matiere: 'français', palier: 'nF', niveau_cible: '5e', set_id: 'box_fonda_test05' },
+    { notion_id: 'maths.resolution-problemes', matiere: 'maths', palier: 'nI', niveau_cible: '6e', set_id: 'box_fonda_test01' },
+    { notion_id: 'fr.orthographe', matiere: 'français', palier: 'nF', niveau_cible: '5e', set_id: 'box_fonda_test05' },
   ],
 };
 const CALENDRIER = { version: 1, last_updated: '2026-10-05', semaines: [SEMAINE_41] };
+const entrees6e = () => SEMAINE_41.entrees.filter((e) => e.niveau_cible === '6e');
 
 describe('extraireNotionSlug — dérivé du vrai notion_id (référentiel), jamais fabriqué', () => {
   test('extrait la partie après le premier point', () => {
@@ -53,135 +52,155 @@ describe('extraireNotionSlug — dérivé du vrai notion_id (référentiel), jam
   });
 });
 
-describe('classesDuNiveau — filtre classes.json (liste fermée), jamais une classe hors roster', () => {
-  test('niveau 6e -> exactement 601..605, dans le vrai classes.json', () => {
-    const classes = classesDuNiveau('6e', CLASSES);
-    assert.deepEqual(classes, ['601', '602', '603', '604', '605']);
+describe('anneeIsoDeLaSemaine — année ISO (celle du jeudi), pas l\'année civile du lundi', () => {
+  test('valeurs écrites en dur', () => {
+    assert.equal(anneeIsoDeLaSemaine('2029-12-31'), '2030'); // lundi de 2030-W01
+    assert.equal(anneeIsoDeLaSemaine('2026-12-28'), '2026'); // lundi de 2026-W53
+    assert.equal(anneeIsoDeLaSemaine('2027-01-04'), '2027'); // lundi de 2027-W01
+    assert.equal(anneeIsoDeLaSemaine('2027-01-01'), '2026'); // vendredi de 2026-W53
+    assert.equal(anneeIsoDeLaSemaine('2026-10-05'), '2026');
   });
 
-  test('chaque classe retournée, pour chaque niveau, appartient à CLASSES (classes.json)', () => {
-    const CLASSES_SET = new Set(CLASSES);
-    for (const niveau of ['6e', '5e', '4e', '3e']) {
-      for (const grp of classesDuNiveau(niveau, CLASSES)) {
-        assert.ok(CLASSES_SET.has(grp), `grp="${grp}" hors classes.json`);
-      }
+  test('date absente, mal formée ou inexistante -> null, jamais d\'exception', () => {
+    for (const du of [undefined, null, '', '2026-02-30', '2026-13-01', '05/10/2026', '2026-10-5', 20261005]) {
+      assert.equal(anneeIsoDeLaSemaine(du), null, String(du));
     }
-  });
-
-  test('niveau inconnu -> tableau vide, jamais d\'exception', () => {
-    assert.deepEqual(classesDuNiveau('6eme', CLASSES), []);
-    assert.deepEqual(classesDuNiveau(undefined, CLASSES), []);
   });
 });
 
-describe('genererDefiId — conforme au format imposé, parsable par evenements.js (contrat T3)', () => {
+describe('genererDefiId — grammaire cible (SPEC §6), parsable par evenements.js ; null sinon', () => {
   test('forme exacte', () => {
     assert.equal(
-      genererDefiId({ annee: '2026', semaine: '41', grp: '601', notionSlug: 'resolution-problemes' }),
-      'defi_2026-w41_601_resolution-problemes',
+      genererDefiId({ annee: '2026', semaine: '41', niveau: '6e', notionSlug: 'resolution-problemes', palier: 'nI' }),
+      'defi_2026-w41_6e_resolution-problemes_nI',
     );
   });
 
-  test('round-trip : tout defi_id généré est reconnu par parserDefiId/extraireGrpDepuisDefiId de T3', () => {
-    const defiId = genererDefiId({ annee: '2026', semaine: '41', grp: '602', notionSlug: 'orthographe' });
-    assert.equal(extraireGrpDepuisDefiId(defiId), '602');
-    assert.deepEqual(parserDefiId(defiId), { annee: '2026', semaine: '41', grp: '602', notionSlug: 'orthographe' });
-  });
-});
-
-describe('cas 2 — niveau 6e : exactement 5 liens, un par classe 601..605, defi_id correct chacun', () => {
-  test('5 liens, grp couvrant exactement 601..605, aucun doublon', () => {
-    const liens = genererLiensNiveau({
-      niveau: '6e',
-      annee: '2026',
-      semaine: '41',
-      entreesNiveau: SEMAINE_41.entrees.filter((e) => e.niveau_cible === '6e'),
-      classesAutorisees: CLASSES,
-    });
-    assert.equal(liens.length, 5);
-    assert.deepEqual(liens.map((l) => l.grp).sort(), ['601', '602', '603', '604', '605']);
+  test('aller-retour : parserDefiId rend exactement les segments fournis', () => {
+    const defiId = genererDefiId({ annee: '2026', semaine: '53', niveau: '3e', notionSlug: 'orthographe', palier: 'nF' });
+    assert.equal(defiId, 'defi_2026-w53_3e_orthographe_nF');
+    assert.deepEqual(parserDefiId(defiId), { annee: '2026', semaine: '53', niveau: '3e', notionSlug: 'orthographe', palier: 'nF' });
   });
 
-  test('(cas 3) chaque grp produit appartient à classes.json — la liste fermée est respectée par construction', () => {
-    const CLASSES_SET = new Set(CLASSES);
-    const liens = genererLiensNiveau({
-      niveau: '6e', annee: '2026', semaine: '41',
-      entreesNiveau: SEMAINE_41.entrees.filter((e) => e.niveau_cible === '6e'),
-      classesAutorisees: CLASSES,
-    });
-    for (const l of liens) assert.ok(CLASSES_SET.has(l.grp));
+  test('types contrôlés : null, jamais d\'exception ni de « _undefined_ »', () => {
+    assert.equal(genererDefiId(), null);
+    assert.equal(genererDefiId(null), null);
+    assert.equal(genererDefiId('defi'), null);
+    assert.equal(genererDefiId({}), null);
+    const ok = { annee: '2026', semaine: '41', niveau: '6e', notionSlug: 'orthographe', palier: 'nI' };
+    for (const ko of [{ notionSlug: undefined }, { notionSlug: null }, { notionSlug: 7 }, { niveau: ['6e'] },
+      { palier: { toString: () => 'nI' } }, { annee: 2026.5 }, { annee: null }, { semaine: undefined }]) {
+      assert.equal(genererDefiId({ ...ok, ...ko }), null, String(Object.keys(ko)));
+    }
+    assert.equal(genererDefiId({ ...ok, annee: 2026, semaine: 5 }), 'defi_2026-w5_6e_orthographe_nI');
   });
 
-  test('(cas 4) le defi_id de chaque lien est parsable et son grp/slug correspondent au référentiel', () => {
-    const liens = genererLiensNiveau({
-      niveau: '6e', annee: '2026', semaine: '41',
-      entreesNiveau: SEMAINE_41.entrees.filter((e) => e.niveau_cible === '6e'),
-      classesAutorisees: CLASSES,
-    });
-    for (const l of liens) {
-      const parse = parserDefiId(l.defiId);
-      assert.ok(parse, `defi_id "${l.defiId}" non parsable`);
-      assert.equal(parse.grp, l.grp);
-      assert.equal(parse.notionSlug, extraireNotionSlug(l.notionId));
-      assert.ok(REFERENTIEL.notions.some((n) => n.id === l.notionId), `notion_id "${l.notionId}" absent du référentiel`);
+  test('arguments qui ne donnent pas un defi_id valide -> null, jamais d\'exception', () => {
+    const ok = { annee: '2026', semaine: '41', niveau: '6e', notionSlug: 'orthographe', palier: 'nI' };
+    for (const ko of [{ niveau: '601' }, { niveau: undefined }, { palier: 'n0' }, { palier: undefined },
+      { semaine: '54' }, { annee: '2027', semaine: '53' }, { notionSlug: 'Orthographe' }, { notionSlug: '' }]) {
+      assert.equal(genererDefiId({ ...ok, ...ko }), null, JSON.stringify(ko));
     }
   });
 });
 
-describe('cas 5/6 — résolution d\'un lien de classe : grp hérité, jamais demandé ; contexte invalide -> entraînement', () => {
-  test('un lien généré se résout en exactement le même contexte (grp hérité, jamais choisi)', () => {
-    const liens = genererLiensNiveau({
-      niveau: '6e', annee: '2026', semaine: '41',
-      entreesNiveau: SEMAINE_41.entrees.filter((e) => e.niveau_cible === '6e'),
-      classesAutorisees: CLASSES,
+describe('genererLiensNiveau — UN lien par entrée publiée et par niveau (plus de classes)', () => {
+  test('6e, semaine 41 : exactement le lien attendu, sans numéro de classe', () => {
+    assert.deepEqual(genererLiensNiveau({ niveau: '6e', annee: '2026', semaine: '41', entreesNiveau: entrees6e() }), [{
+      niveau: '6e', notionId: 'maths.resolution-problemes', palier: 'nI', setId: 'box_fonda_test01',
+      defiId: 'defi_2026-w41_6e_resolution-problemes_nI',
+    }]);
+  });
+
+  test('deux lots nI et nF de la même notion la même semaine -> deux defi_id distincts (solde PRD §16.7)', () => {
+    const entrees = [
+      { notion_id: 'maths.resolution-problemes', palier: 'nI', niveau_cible: '6e', set_id: 'set_a' },
+      { notion_id: 'maths.resolution-problemes', palier: 'nF', niveau_cible: '6e', set_id: 'set_b' },
+    ];
+    const liens = genererLiensNiveau({ niveau: '6e', annee: '2026', semaine: '41', entreesNiveau: entrees });
+    assert.deepEqual(liens.map((l) => l.defiId), ['defi_2026-w41_6e_resolution-problemes_nI', 'defi_2026-w41_6e_resolution-problemes_nF']);
+  });
+
+  test('niveau invalide -> aucun lien', () => {
+    for (const niveau of ['601', '2nde', undefined]) {
+      assert.deepEqual(genererLiensNiveau({ niveau, annee: '2026', semaine: '41', entreesNiveau: entrees6e() }), [], String(niveau));
+    }
+  });
+
+  test('entrée au palier invalide ou sans notion_id : sautée, les autres liens restent', () => {
+    const entrees = [{ notion_id: 'maths.x', palier: 'n0', set_id: 's1' }, { palier: 'nI', set_id: 's2' }, ...entrees6e()];
+    const liens = genererLiensNiveau({ niveau: '6e', annee: '2026', semaine: '41', entreesNiveau: entrees });
+    assert.deepEqual(liens.map((l) => l.defiId), ['defi_2026-w41_6e_resolution-problemes_nI']);
+  });
+
+  test('tout lien généré se résout en exactement son propre contexte', () => {
+    for (const l of genererLiensNiveau({ niveau: '6e', annee: '2026', semaine: '41', entreesNiveau: entrees6e() })) {
+      assert.ok(REFERENTIEL.notions.some((n) => n.id === l.notionId), l.notionId);
+      assert.deepEqual(resoudreContexteDefi({ defiId: l.defiId, calendrier: CALENDRIER }), {
+        valide: true, niveau: l.niveau, notionId: l.notionId, palier: l.palier, setId: l.setId,
+      });
+    }
+  });
+});
+
+describe('resoudreContexteDefi — niveau pris dans le token du defi_id ; contexte invalide -> entraînement', () => {
+  test('lien valide -> contexte exact', () => {
+    assert.deepEqual(resoudreContexteDefi({ defiId: 'defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER }), {
+      valide: true, niveau: '6e', notionId: 'maths.resolution-problemes', palier: 'nI', setId: 'box_fonda_test01',
     });
-    const lien = liens.find((l) => l.grp === '603');
-    const resolu = resoudreContexteDefi({ defiId: lien.defiId, calendrier: CALENDRIER, classesAutorisees: CLASSES });
-    assert.equal(resolu.valide, true);
-    assert.equal(resolu.grp, '603'); // hérité du lien, pas demandé
-    assert.equal(resolu.notionId, 'maths.resolution-problemes');
-    assert.equal(resolu.palier, 'nI');
-    assert.equal(resolu.setId, 'box_fonda_test01');
   });
 
-  test('defi_id mal formé -> contexte invalide, mode entraînement', () => {
-    const r = resoudreContexteDefi({ defiId: 'nimporte-quoi', calendrier: CALENDRIER, classesAutorisees: CLASSES });
-    assert.equal(r.valide, false);
+  test('chaque cas invalide -> { valide: false }, jamais d\'exception', () => {
+    for (const defiId of [
+      'nimporte-quoi', undefined,
+      'defi_2026-w41_601_resolution-problemes', // ancien format (classe)
+      'defi_2026-w41_6e_resolution-problemes_nF', // palier sans entrée
+      'defi_2027-w41_6e_resolution-problemes_nI', // autre année (SPEC §6)
+      'defi_2025-w41_6e_resolution-problemes_nI',
+      'defi_2026-w52_6e_resolution-problemes_nI', // semaine absente du calendrier
+      'defi_2026-w41_6e_resolution-problmes_nI', // faute de frappe dans le slug
+      'defi_2026-w41_6e_orthographe_nF', // entrée d'un AUTRE niveau (5e) avec ce slug
+      'defi_2026-w41_5e_resolution-problemes_nI', // niveau sans cette entrée
+    ]) {
+      assert.deepEqual(resoudreContexteDefi({ defiId, calendrier: CALENDRIER }), { valide: false }, String(defiId));
+    }
   });
 
-  test('grp bien formé mais hors classes.json -> contexte invalide', () => {
-    const r = resoudreContexteDefi({ defiId: 'defi_2026-w41_609_resolution-problemes', calendrier: CALENDRIER, classesAutorisees: CLASSES });
-    assert.equal(r.valide, false);
+  test('calendrier vide ou absent -> contexte invalide, jamais d\'exception', () => {
+    const defiId = 'defi_2026-w41_6e_resolution-problemes_nI';
+    assert.deepEqual(resoudreContexteDefi({ defiId, calendrier: { version: 1, last_updated: '', semaines: [] } }), { valide: false });
+    assert.deepEqual(resoudreContexteDefi({ defiId, calendrier: undefined }), { valide: false });
+    assert.deepEqual(resoudreContexteDefi({ defiId, calendrier: { semaines: [null, { iso_week: 41 }] } }), { valide: false });
   });
 
-  test('semaine absente du calendrier -> contexte invalide (pas d\'occurrence fabriquée)', () => {
-    const r = resoudreContexteDefi({ defiId: 'defi_2026-w52_601_resolution-problemes', calendrier: CALENDRIER, classesAutorisees: CLASSES });
-    assert.equal(r.valide, false);
+  test('semaine 01 commençant en décembre : rattachée à l\'année ISO suivante (2029-12-31 = 2030-W01)', () => {
+    const cal = { semaines: [{ iso_week: 1, du: '2029-12-31', entrees: [{ notion_id: 'fr.orthographe', palier: 'nI', bande: 'c3', statut: 'publie', set_id: 's' }] }] };
+    assert.deepEqual(resoudreContexteDefi({ defiId: 'defi_2030-w1_6e_orthographe_nI', calendrier: cal }), {
+      valide: true, niveau: '6e', notionId: 'fr.orthographe', palier: 'nI', setId: 's',
+    });
+    assert.equal(resoudreContexteDefi({ defiId: 'defi_2030-w01_6e_orthographe_nI', calendrier: cal }).valide, true);
+    assert.deepEqual(resoudreContexteDefi({ defiId: 'defi_2029-w1_6e_orthographe_nI', calendrier: cal }), { valide: false });
   });
 
-  test('semaine connue mais slug/niveau sans entrée correspondante -> contexte invalide', () => {
-    // "601" -> niveau 6e, mais le slug ne correspond à aucune entrée 6e de la semaine 41
-    const r = resoudreContexteDefi({ defiId: 'defi_2026-w41_601_slug-inexistant', calendrier: CALENDRIER, classesAutorisees: CLASSES });
-    assert.equal(r.valide, false);
+  test('résolution AMBIGUË refusée : deux notions de même slug, ou deux lots pour la même case', () => {
+    const e = (notion_id, set_id) => ({ notion_id, palier: 'nI', bande: 'c3', statut: 'publie', set_id });
+    const cal = (entrees) => ({ semaines: [{ iso_week: 41, du: '2026-10-05', entrees }] });
+    const defiId = 'defi_2026-w41_6e_commun_nI';
+    assert.deepEqual(resoudreContexteDefi({ defiId, calendrier: cal([e('fr.commun', 's1'), e('maths.commun', 's2')]) }), { valide: false });
+    assert.deepEqual(resoudreContexteDefi({ defiId, calendrier: cal([e('fr.commun', 's1'), e('fr.commun', 's2')]) }), { valide: false });
+    assert.deepEqual(resoudreContexteDefi({ defiId, calendrier: cal([e('fr.commun', 's1'), e('fr.commun', 's1')]) }), {
+      valide: true, niveau: '6e', notionId: 'fr.commun', palier: 'nI', setId: 's1',
+    }); // doublon strict : même notion, même lot -> pas d'ambiguïté
   });
 
-  test('calendrier vide (état réel actuel, avant Moteur A) -> toujours contexte invalide, jamais d\'exception', () => {
-    const calendrierVide = { version: 1, last_updated: '', semaines: [] };
-    assert.doesNotThrow(() => resoudreContexteDefi({ defiId: 'defi_2026-w41_601_resolution-problemes', calendrier: calendrierVide, classesAutorisees: CLASSES }));
-    const r = resoudreContexteDefi({ defiId: 'defi_2026-w41_601_resolution-problemes', calendrier: calendrierVide, classesAutorisees: CLASSES });
-    assert.equal(r.valide, false);
-  });
-
-  test('entrée d\'un AUTRE niveau avec le même slug ne doit pas valider un grp qui n\'est pas du bon niveau', () => {
-    // la notion fr.orthographe est programmée pour 5e dans la fixture, pas pour 6e
-    const r = resoudreContexteDefi({ defiId: 'defi_2026-w41_601_orthographe', calendrier: CALENDRIER, classesAutorisees: CLASSES });
-    assert.equal(r.valide, false);
+  test('API sans roster : plus aucune fonction de classe exportée', () => {
+    for (const nom of ['classesDuNiveau', 'classesDeLaBande']) assert.equal(nom in liensModule, false, nom);
   });
 });
 
 // --- Calendrier v2 : bandes de niveaux et entrées planifiées (sans set_id) ---------
 const {
-  BANDES, niveauxDeLaBande, bandeDuNiveau, classesDeLaBande, entreeConcerneNiveau, entreeALien,
+  BANDES, niveauxDeLaBande, bandeDuNiveau, entreeConcerneNiveau, entreeALien,
 } = require('./liens.js');
 
 const SEMAINE_45_V2 = {
@@ -196,21 +215,7 @@ const SEMAINE_45_V2 = {
 };
 const CALENDRIER_V2 = { version: 2, semaines: [SEMAINE_45_V2] };
 
-describe('bandes — c3 = 6e, c4-milieu = 5e + 4e, c4-fin = 3e (classes déduites de classes.json)', () => {
-  test('correspondance bande <-> classes conforme au découpage validé', () => {
-    assert.deepEqual(classesDeLaBande('c3', CLASSES), ['601', '602', '603', '604', '605']);
-    assert.deepEqual(classesDeLaBande('c4-milieu', CLASSES), ['401', '402', '403', '404', '405', '501', '502', '503', '504', '505']);
-    assert.deepEqual(classesDeLaBande('c4-fin', CLASSES), ['301', '302', '303', '304', '305']);
-    assert.deepEqual(classesDeLaBande('inconnue', CLASSES), []);
-  });
-
-  test('garde : chaque classe de classes.json appartient à UNE ET UNE SEULE bande', () => {
-    for (const grp of CLASSES) {
-      const bandes = Object.keys(BANDES).filter((b) => classesDeLaBande(b, CLASSES).includes(grp));
-      assert.equal(bandes.length, 1, `classe ${grp} : ${bandes.length} bande(s)`);
-    }
-  });
-
+describe('bandes — c3 = 6e, c4-milieu = 5e + 4e, c4-fin = 3e', () => {
   test('bandeDuNiveau / niveauxDeLaBande, et BANDES gelé', () => {
     assert.equal(bandeDuNiveau('5e'), 'c4-milieu');
     assert.equal(bandeDuNiveau('4e'), 'c4-milieu');
@@ -244,26 +249,26 @@ describe('entrée planifiée (sans set_id) : jamais de lien, jamais de défi ré
     const contradictoire = { ...SEMAINE_45_V2.entrees[0], statut: 'planifie' };
     assert.equal(entreeALien(contradictoire), false);
     const cal = { version: 2, semaines: [{ ...SEMAINE_45_V2, entrees: [contradictoire] }] };
-    assert.equal(resoudreContexteDefi({ defiId: 'defi_2026-w45_402_grandeurs-mesures', calendrier: cal, classesAutorisees: CLASSES }).valide, false);
-    assert.equal(genererLiensNiveau({ niveau: '4e', annee: '2026', semaine: '45', entreesNiveau: [contradictoire], classesAutorisees: CLASSES }).length, 0);
+    assert.deepEqual(resoudreContexteDefi({ defiId: 'defi_2026-w45_4e_grandeurs-mesures_nI', calendrier: cal }), { valide: false });
+    assert.deepEqual(genererLiensNiveau({ niveau: '4e', annee: '2026', semaine: '45', entreesNiveau: [contradictoire] }), []);
   });
 
-  test('genererLiensNiveau ignore l\'entrée planifiée : liens pour la seule fiche publiée, 5 classes de 5e', () => {
+  test('genererLiensNiveau ignore l\'entrée planifiée : un seul lien, celui de la fiche publiée, en 5e', () => {
     const liens = genererLiensNiveau({
       niveau: '5e', annee: '2026', semaine: '45',
       entreesNiveau: SEMAINE_45_V2.entrees.filter((e) => entreeConcerneNiveau(e, '5e')),
-      classesAutorisees: CLASSES,
     });
-    assert.equal(liens.length, 5);
-    assert.ok(liens.every((l) => l.setId === 'set_fonda_grandeurs-mesures_nI_02'));
+    assert.deepEqual(liens, [{
+      niveau: '5e', notionId: 'maths.grandeurs-mesures', palier: 'nI',
+      setId: 'set_fonda_grandeurs-mesures_nI_02', defiId: 'defi_2026-w45_5e_grandeurs-mesures_nI',
+    }]);
   });
 
-  test('resoudreContexteDefi : 4e résolue par la bande ; l\'entrée planifiée reste invalide', () => {
-    const ok = resoudreContexteDefi({ defiId: 'defi_2026-w45_402_grandeurs-mesures', calendrier: CALENDRIER_V2, classesAutorisees: CLASSES });
-    assert.deepEqual(ok, { valide: true, grp: '402', notionId: 'maths.grandeurs-mesures', palier: 'nI', setId: 'set_fonda_grandeurs-mesures_nI_02' });
-    const planifiee = resoudreContexteDefi({ defiId: 'defi_2026-w45_402_comprendre-consigne', calendrier: CALENDRIER_V2, classesAutorisees: CLASSES });
-    assert.equal(planifiee.valide, false);
-    const autreBande = resoudreContexteDefi({ defiId: 'defi_2026-w45_601_grandeurs-mesures', calendrier: CALENDRIER_V2, classesAutorisees: CLASSES });
-    assert.equal(autreBande.valide, false);
+  test('resoudreContexteDefi : 4e résolue par la bande ; l\'entrée planifiée et une autre bande restent invalides', () => {
+    assert.deepEqual(resoudreContexteDefi({ defiId: 'defi_2026-w45_4e_grandeurs-mesures_nI', calendrier: CALENDRIER_V2 }), {
+      valide: true, niveau: '4e', notionId: 'maths.grandeurs-mesures', palier: 'nI', setId: 'set_fonda_grandeurs-mesures_nI_02',
+    });
+    assert.deepEqual(resoudreContexteDefi({ defiId: 'defi_2026-w45_4e_comprendre-consigne_nI', calendrier: CALENDRIER_V2 }), { valide: false });
+    assert.deepEqual(resoudreContexteDefi({ defiId: 'defi_2026-w45_6e_grandeurs-mesures_nI', calendrier: CALENDRIER_V2 }), { valide: false });
   });
 });

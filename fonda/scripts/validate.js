@@ -80,6 +80,15 @@ function validateReferentielEnvelopeFields(data) {
   assert(isString(data.last_updated), '"last_updated" doit être une chaîne');
   assert(isArray(data.notions), '"notions" doit être un tableau');
   assert(data.notions.length > 0, '"notions" ne doit pas être vide');
+  // Le defi_id ne porte que le SLUG de la notion (docs/SPEC-moteur-a.md §6) : deux notions
+  // de même slug (ex. fr.x et maths.x) donneraient le même defi_id. Slugs uniques exigés.
+  const parSlug = new Map();
+  data.notions.forEach((n) => {
+    if (!n || typeof n.id !== 'string' || n.id.indexOf('.') < 0) return; // forme : validateNotionFields
+    const slug = n.id.slice(n.id.indexOf('.') + 1);
+    assert(!parSlug.has(slug) || parSlug.get(slug) === n.id, `slug "${slug}" en doublon (${parSlug.get(slug)}, ${n.id}) : le defi_id ne les distinguerait pas`);
+    parSlug.set(slug, n.id);
+  });
 }
 
 /**
@@ -437,9 +446,12 @@ function validateDashboard() {
 // toute tentative de mutation. Le Set de travail est reconstruit à chaque usage à
 // partir de cette source gelée, jamais partagé muable.
 const EVENT_FIELDS_LIST = Object.freeze([
-  'ts', 'grp', 'defi_id', 'notion_id', 'palier', 'set_id', 'item_id',
+  'ts', 'niveau', 'defi_id', 'notion_id', 'palier', 'set_id', 'item_id',
   'result', 'ctx', 'rang_local', 'dt_jours',
 ]);
+
+// Niveau de l'événement (SPEC-moteur-a §6 : remplace grp) — ensemble fixe, jamais une classe.
+const NIVEAUX_EVENEMENT = new Set(['6e', '5e', '4e', '3e']);
 
 // Validation d'UN événement isolé — pas de lecture fichier, réutilisable (T3 : avant
 // mise en file d'un événement construit par fonda/engine/evenements.js).
@@ -454,7 +466,7 @@ function validateEventFields(e, notionIds) {
   assert(isNonEmptyString(e.ts), 'ts manquant');
   assert(!Number.isNaN(Date.parse(e.ts)), `ts "${e.ts}" n'est pas une date ISO valide`);
 
-  assert(isNonEmptyString(e.grp), 'grp manquant ou vide');
+  assert(NIVEAUX_EVENEMENT.has(e.niveau), `niveau "${e.niveau}" invalide (attendu: 6e | 5e | 4e | 3e)`);
   assert(isNonEmptyString(e.defi_id), 'defi_id manquant ou vide');
 
   assert(isNonEmptyString(e.notion_id), 'notion_id manquant ou vide');

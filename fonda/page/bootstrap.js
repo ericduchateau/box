@@ -1,12 +1,12 @@
 // Bootstrap du mode Box-FONDA (T4) — chargé UNIQUEMENT quand ?fonda=1 (voir
 // js/app.js::initFonda(), qui l'injecte dynamiquement : zéro <script> statique, donc
 // zéro requête quand le flag est absent). Lecture seule des données déjà posées
-// (classes.json, referentiel.json, calendar.json) — n'écrit jamais rien dans ces
+// (referentiel.json, calendar.json, catalogue) — n'écrit jamais rien dans ces
 // fichiers. Référence : docs/PRD-Box-FONDA.md §4, §6 ; AGENTS.md G1/G7.
 //
 // Ce fichier est volontairement MINCE : toute la logique métier (génération de liens,
-// résolution d'un defi_id) vit dans fonda/engine/liens.js, pur et testé (18 tests,
-// node --test fonda/engine/liens.test.js). Ici, uniquement du fetch + du rendu DOM,
+// résolution d'un defi_id) vit dans fonda/engine/liens.js, pur et testé
+// (node --test fonda/engine/liens.test.js). Ici, uniquement du fetch + du rendu DOM,
 // couverts par fonda/page/bootstrap.test.js sur un DOM factice (scripts réellement
 // évalués en mode navigateur) ; rendu visuel réel à smoke-tester en navigateur.
 //
@@ -186,7 +186,7 @@
   }
 
   // Graphe COMPLET des dépendances navigateur (relecture Codex PR #2, #2) :
-  //   evenements.js (parserDefiId/grpEstAutorise, fonctions pures — son chargement
+  //   evenements.js (parserDefiId, fonctions pures — son chargement
   //   n'émet rien : l'émission réelle exige un appel explicite, absent ici) -> liens.js
   //   (capture FondaEvenements À L'ÉVALUATION) ; carte-reponse-produite.js (purement
   //   présentationnel, ne lit aucun global : le moteur est chargé à part, par version
@@ -194,22 +194,24 @@
   //   usage de FondaLiens (page niveau, lien défi) — plus seulement dans lancerDefi().
   // ?v=4 (intérim, CDC r9 : badge « relue_par_secours » au catalogue et sur la carte) ; ?v=3
   // (moteur versionné, M1) : invalide les copies en cache — l'ancien catalogue.js
-  // refuserait le champ « moteur » des entrées.
+  // refuserait le champ « moteur » des entrées. evenements.js ?v=4 : defi_id par niveau
+  // (SPEC-moteur-a §6), parserDefiId à 5 segments.
   async function chargerDependancesFonda() {
     await chargerScript('fonda/engine/catalogue.js?v=4', 'FondaCatalogue');
-    await chargerScript('fonda/engine/evenements.js?v=3', 'FondaEvenements');
+    await chargerScript('fonda/engine/evenements.js?v=4', 'FondaEvenements');
     await chargerScript(CHEMIN_LIENS, 'FondaLiens');
     await chargerScript('fonda/engine/carte-reponse-produite.js?v=4', 'FondaCarteReponseProduite');
   }
 
   // ?v=4 (calendrier v2 : bandes, entrées planifiées sans lien) : invalide l'ancien
-  // liens.js en cache, qui fabriquerait un lien pour une entrée sans set_id.
-  const CHEMIN_LIENS = 'fonda/engine/liens.js?v=4';
+  // liens.js en cache, qui fabriquerait un lien pour une entrée sans set_id. ?v=5 : un
+  // lien par niveau (plus de classes), defi_id de la grammaire cible (SPEC-moteur-a §6).
+  const CHEMIN_LIENS = 'fonda/engine/liens.js?v=5';
 
   // Accueil « Notions de la semaine » et page calendrier : ni carte ni moteur.
   async function chargerDependancesCalendrier() {
     await chargerScript('fonda/engine/catalogue.js?v=4', 'FondaCatalogue');
-    await chargerScript('fonda/engine/evenements.js?v=3', 'FondaEvenements');
+    await chargerScript('fonda/engine/evenements.js?v=4', 'FondaEvenements');
     await chargerScript(CHEMIN_LIENS, 'FondaLiens');
   }
 
@@ -401,9 +403,10 @@
     return semaines.find((s) => Number(s.iso_week) === Number(numero)) || null;
   }
 
-  // --- Page par niveau : un lien par classe, par défi programmé cette semaine -------
+  // --- Page par niveau : un lien par défi programmé cette semaine, partagé par toutes
+  // les classes du niveau (SPEC-moteur-a §6 : le defi_id porte le niveau, plus la classe).
 
-  function renderPageNiveau({ classes, calendrier, catalogue }) {
+  function renderPageNiveau({ calendrier, catalogue, referentiel }) {
     const publies = new Set(((catalogue && catalogue.lots) || []).filter(Boolean).map((l) => l.set_id));
     const root = racineFonda();
     const niveau = param('niveau');
@@ -441,11 +444,13 @@
       return;
     }
 
-    const annee = String(new Date(semaineEntry.du + 'T00:00:00').getFullYear());
+    // Année ISO de la semaine (celle de son jeudi), pas l'année civile du lundi : le
+    // lundi 2029-12-31 ouvre 2030-W01.
+    const annee = window.FondaLiens.anneeIsoDeLaSemaine(semaineEntry.du);
     const liens = window.FondaLiens.genererLiensNiveau({
-      niveau, annee, semaine: String(semaineEntry.iso_week),
-      entreesNiveau, classesAutorisees: classes,
+      niveau, annee, semaine: String(semaineEntry.iso_week), entreesNiveau,
     });
+    const notions = new Map(((referentiel && referentiel.notions) || []).filter(Boolean).map((n) => [n.id, n]));
 
     root.innerHTML = '';
     root.appendChild(construireHeader());
@@ -464,7 +469,9 @@
 
       const label = document.createElement('span');
       label.className = 'fonda-lien-classe__grp';
-      label.textContent = lien.grp;
+      const notion = notions.get(lien.notionId);
+      const libelle = (notion && typeof notion.libelle === 'string' && notion.libelle) || lien.notionId;
+      label.textContent = `${libelle} — palier ${PALIERS_LIBELLES[lien.palier] || lien.palier}`;
 
       const lienEl = document.createElement('a');
       lienEl.href = url;
@@ -489,15 +496,15 @@
     root.appendChild(liste);
   }
 
-  // --- Lien élève : résout le contexte, grp hérité, jamais demandé ------------------
+  // --- Lien élève : résout le contexte (niveau lu dans le defi_id), jamais demandé ---
 
-  function renderDefi({ classes, calendrier }) {
+  function renderDefi({ calendrier }) {
     const root = racineFonda();
     const defiId = param('defi');
-    const resolu = window.FondaLiens.resoudreContexteDefi({ defiId, calendrier, classesAutorisees: classes });
+    const resolu = window.FondaLiens.resoudreContexteDefi({ defiId, calendrier });
 
     if (!resolu.valide) {
-      // Contexte invalide (defi_id inconnu, grp hors roster, semaine/entrée
+      // Contexte invalide (defi_id inconnu ou d'une autre année, semaine/entrée
       // introuvable) -> mode entraînement : on ne fabrique rien, aucun événement.
       afficherMessage(root, 'Entraînement libre — ce lien ne correspond à aucun défi programmé.');
       return;
@@ -557,19 +564,19 @@
   }
 
   // Rendu d'un paquet de cartes, une à la fois, via le composant T2 — "Carte
-  // suivante" après chaque résultat, écran de fin en bout de paquet. `contexte.grp`
-  // optionnel (présent pour un vrai défi de classe résolu par calendrier, absent
-  // pour un paquet d'entraînement libre).
+  // suivante" après chaque résultat, écran de fin en bout de paquet. `contexte.niveau`
+  // optionnel (présent pour un vrai défi résolu par calendrier, absent pour un paquet
+  // d'entraînement libre).
   function rendrePaquetCartes(root, lot, contexte, entree, moteur) {
     root.innerHTML = '';
     root.appendChild(construireHeader());
 
-    // Entraînement libre (pas de grp) : retour vers l'index des notions.
-    const libre = !(contexte && contexte.grp);
+    // Entraînement libre (pas de niveau) : retour vers l'index des notions.
+    const libre = !(contexte && contexte.niveau);
     if (libre) root.appendChild(construireLienIndex('← Toutes les notions'));
 
     const titre = document.createElement('h2');
-    titre.textContent = libre ? lot.notion : `Défi ${lot.notion} — classe ${contexte.grp}`;
+    titre.textContent = libre ? lot.notion : `Défi ${lot.notion} — niveau ${contexte.niveau}`;
     root.appendChild(titre);
 
     const compteur = document.createElement('p');
@@ -628,9 +635,9 @@
   }
 
   // Point de branchement T2 (carte-reponse-produite.js). Le contexte est déjà résolu
-  // et sûr quand il vient du calendrier (grp/notion_id/palier viennent du vrai
-  // calendrier, cf. renderDefi) ; pour un paquet d'entraînement libre, renderPageCarte()
-  // construit un contexte synthétique SANS grp. Échecs de chargement (dépendances ou
+  // et sûr quand il vient du calendrier (niveau/notion_id/palier viennent du defi_id
+  // résolu contre le vrai calendrier, cf. renderDefi) ; pour un paquet d'entraînement
+  // libre, renderPageCarte() construit un contexte synthétique SANS niveau. Échecs de chargement (dépendances ou
   // fetch du lot) gérés visiblement, jamais une page blanche ni une exception muette.
   async function preparerLot(contexte) {
     await chargerDependancesFonda();
@@ -769,7 +776,7 @@
 
   function renderPageCarte() {
     const setId = param('set');
-    if (setId) { lancerDefi({ grp: null, setId }); return; }
+    if (setId) { lancerDefi({ niveau: null, setId }); return; }
     // Compat des anciens liens page=carte&notion=…&palier=… : résolus par le catalogue.
     const notionId = param('notion');
     const palier = param('palier');
@@ -777,7 +784,7 @@
       afficherMessage(racineFonda(), 'Entraînement : lot manquant dans le lien.');
       return;
     }
-    lancerDefi({ grp: null, notionId, palier });
+    lancerDefi({ niveau: null, notionId, palier });
   }
 
 
@@ -1165,9 +1172,9 @@
       vue.cases.forEach((c) => tuiles.appendChild(construireTuile(c)));
       root.appendChild(tuiles);
     }
-    // Accès enseignant direct : liens par classe de la semaine AFFICHÉE (week-end, reprise
+    // Accès enseignant direct : liens du niveau pour la semaine AFFICHÉE (week-end, reprise
     // après les vacances), transmise explicitement à la page niveau.
-    const prof = el('a', 'fonda-cal-prof', `Défis par classe (${niveau}) — liens à partager →`);
+    const prof = el('a', 'fonda-cal-prof', `Défis de la semaine (${niveau}) — liens à partager →`);
     prof.href = hrefFonda({ page: 'niveau', niveau, semaine: vue.semaine ? String(vue.semaine.isoWeek) : null });
     root.appendChild(prof);
     const liens = el('div', 'fonda-cal-liens');
@@ -1191,17 +1198,17 @@
   }
 
   async function demarrer() {
-    // page=carte (paquet d'entraînement libre) : AUCUN besoin de classes/referentiel/
-    // calendrier (court-circuite le Promise.all ci-dessous, qui ne sert qu'aux
-    // chemins liés au calendrier/classes).
+    // page=carte (paquet d'entraînement libre) : AUCUN besoin de referentiel/calendrier
+    // (court-circuite le Promise.all ci-dessous, qui ne sert qu'aux chemins liés au
+    // calendrier).
     if (param('page') === 'carte') { renderPageCarte(); return; }
 
     // page=entrainement (index des lots publiés) : le catalogue (indispensable, validé
     // par catalogue.js — seul script moteur chargé ici) + referentiel.json (libellés,
-    // facultatif). Ni lot, ni classes, ni calendrier. Catalogue indisponible ou non
+    // facultatif). Ni lot, ni calendrier. Catalogue indisponible ou non
     // conforme -> message visible ; référentiel indisponible -> liste sur identifiants.
     // Accueil « Notions de la semaine » (?fonda=1 sans page ni défi) et page
-    // d'affichage du calendrier : calendrier + catalogue + référentiel, ni lot ni classes.
+    // d'affichage du calendrier : calendrier + catalogue + référentiel, ni lot.
     if (param('page') === 'calendrier' || (!param('page') && !param('defi'))) {
       const donnees = await chargerDonneesCalendrier().catch(() => null);
       if (!donnees) { afficherMessage(racineFonda(), 'Calendrier indisponible pour le moment — réessaie plus tard.'); return; }
@@ -1224,9 +1231,8 @@
 
     // Dépendances AVANT tout usage de window.FondaLiens (page niveau avec défis,
     // lien de défi) — échec -> .catch de demarrer(), message visible.
-    const [classes, referentiel, calendrier] = await avecDelai(
+    const [referentiel, calendrier] = await avecDelai(
       chargerDependancesFonda().then(() => Promise.all([
-        chargerJSON('fonda/data/classes.json'),
         chargerJSON('fonda/data/referentiel.json'),
         chargerJSON(CHEMIN_CALENDRIER, SANS_CACHE),
       ])),
@@ -1235,11 +1241,11 @@
 
     if (param('page') === 'niveau') {
       // Défense en profondeur : seuls les set_id présents au catalogue chargé donnent
-      // des liens par classe (un calendrier en retard sur un retrait n'en produit pas).
+      // des liens (un calendrier en retard sur un retrait n'en produit pas).
       const catalogue = await avecDelai(chargerCatalogue(), DELAI_CHARGEMENT_MS);
-      renderPageNiveau({ classes, calendrier, referentiel, catalogue });
+      renderPageNiveau({ calendrier, referentiel, catalogue });
     } else if (param('defi')) {
-      renderDefi({ classes, calendrier, referentiel });
+      renderDefi({ calendrier, referentiel });
     } else {
       afficherMessage(racineFonda(), 'Mode Box-FONDA : ouvre un lien de défi ou ajoute ?page=niveau&niveau=6e.');
     }
