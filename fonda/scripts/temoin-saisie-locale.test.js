@@ -84,6 +84,10 @@ const LISTE_FERMEE = new Set([
   'fonda/engine/menu.js', 'fonda/engine/menu.test.js',
   // Moteur A, module 6 (décision d'Éric, 2026-12-05, CDC §21.8) : détection des trous, hors parcours de relecture.
   'fonda/engine/trou.js', 'fonda/engine/trou.test.js',
+  // Moteur A, module 7 (décision d'Éric, 2026-12-05, CDC §21.8) : orchestration, coquille d'E/S et
+  // validateDashboard (n_profs / n_jeux : entier ou null), hors parcours de relecture.
+  'fonda/engine/orchestration.js', 'fonda/engine/orchestration.test.js',
+  'fonda/scripts/moteur-a.js', 'fonda/scripts/moteur-a.test.js', 'fonda/scripts/validate.js',
 ]);
 // orchestrer-lots.test.js (décision d'Éric, P1) : SEULE substitution autorisée = la ligne d'empreinte
 // de signer-cloture.js du tripwire + le commentaire qui l'explique ; comparaison OCTET POUR OCTET.

@@ -68,7 +68,12 @@ Pages : `?fonda=1` = accueil « Notions de la semaine » (sélecteur de niveau d
 
 ## `coverage.json` — PRD §3.4
 
-Enveloppe choisie : `{ version, last_updated, notions: [] }`, où chaque élément de `notions` suit la forme du PRD (`notion_id, a_des_fiches, n_fiches, derniere_passation, couleur, statut, n_reponses_cumulees`). Vide à T1.
+Enveloppe choisie : `{ version, last_updated, notions: [] }`, où chaque élément de `notions` suit la forme du PRD (`notion_id, a_des_fiches, n_fiches, derniere_passation, couleur, statut, n_reponses_cumulees`). Écrit par le Moteur A (`fonda/scripts/moteur-a.js`, SPEC Moteur A §5 quater) ; une ligne par notion du référentiel, triée par `notion_id` :
+- `a_des_fiches` : au moins un lot au catalogue ; `n_fiches` : nombre de **cartes** (`item_ids`) de ses lots ;
+- `derniere_passation` : occurrence la plus récente (`AAAA-wSS`) avec des réponses, tous paliers, `null` sinon ;
+- `couleur` : pire couleur des paliers (rouge > ambre > vert > gris), `trou` si un palier est un trou ⬛ (jamais pour une notion hors format) ;
+- `statut` ∈ `hors_format`, `acquise`, `promue`, `en_cours` ;
+- `n_reponses_cumulees` : réponses de la **période en cours** seulement (pas un cumul annuel).
 
 ## `dashboard.json` — PRD §3.5
 
@@ -82,7 +87,17 @@ Enveloppe choisie :
   }
 }
 ```
-Vide à T1 — rempli par le Moteur A / tableau de bord (Lot 2).
+Écrit par le Moteur A (SPEC Moteur A §5 quater). `par_groupe` reste `[]` (reporté : le moteur est interniveau). `agrege_etablissement` porte sur la période en cours, réponses hors référentiel exclues :
+- `adoption` : `n_matieres` = matières ayant au moins une réponse ; `n_revisions` = nombre de réponses ; `n_profs` et `n_jeux` valent **`null`** (non calculables : événements anonymes ; lots joués absents de l'agrégation) ;
+- `delta_par_notion` : `{ notion_id, palier, occurrence_courante, occurrence_precedente, items_communs, delta }` par (notion, palier) du référentiel.
+
+Attention, les fenêtres diffèrent : l'adoption porte sur la **période en cours**, le Δ sur les **deux dernières occurrences**, qui peuvent appartenir à une période antérieure (en début de période, adoption à 0 mais Δ de la période précédente toujours présent).
+
+## `moteur-a-etat.json` — mémoire du Moteur A
+
+`{ version: 1, annees: { "AAAA-AAAA": { horloge, frequence, promotion, trou } } }` : sorties complètes des modules 3, 4 et 6 de la dernière passe, clé = `annee_scolaire` de `calendar.json` (une nouvelle année repart d'un état neuf), `horloge` = date de la passe. Écrit par `fonda/scripts/moteur-a.js`. **Pas de fichier initial** : son absence vaut premier passage, qui reconstitue l'état depuis la veille de la première période (un rejeu par dimanche). Ne pas éditer à la main.
+
+Le fichier d'événements passé à `moteur-a.js --evenements` doit être l'**export complet de l'année scolaire** (jamais les seules nouvelles réponses) : le moteur recalcule tout à partir de lui.
 
 ---
 
