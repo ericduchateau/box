@@ -59,7 +59,7 @@ Contexte : dépôt à l'AAP **CARDIE-SEPIA 2026-2027** (échéance **21/10/2026*
 ## Conventions
 
 - **Paliers** : `nI` (Initial) / `nF` (Final) — difficulté *dans* une notion, indépendante du niveau de classe. **Jamais "n0".**
-- **Tags d'événement** : `grp` (groupe choisi par le **prof** au lancement, **jamais** un élève) ; `ctx` ∈ {`df`, `maison`, `classe`}.
+- **Tags d'événement** : `niveau` ∈ {`6e`, `5e`, `4e`, `3e`} (sélecteur du niveau, **jamais** un élève ni une classe ; remplace `grp`, `docs/SPEC-moteur-a.md` §6) ; `ctx` ∈ {`df`, `maison`, `classe`}.
 - **Couleurs de notion** : `gris` (non évaluée) · `vert` (≥ 75 %) · `ambre` (50–75 %) · `rouge` (< 50 %) · `trou`/⬛ (notion due sans fiche exploitable).
 - **Fichiers de données** : `referentiel.json`, `calendar.json`, `coverage.json`, `dashboard.json` ; événements = lignes du Sheet (schéma PRD §3.2) ; file de relecture (PRD §3.6). Respecter les schémas du PRD.
 - **Routage relecture** : relecteur **attribué à la notion** dans `referentiel.json` (dérivé de `notion_id`, jamais du libellé de matière) — français → **Justine** ; mathématiques → **Éric**.

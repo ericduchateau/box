@@ -11,7 +11,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
-const { validerNotion, validerEnveloppeReferentiel, validerEvenement } = require('./validate.js');
+const { validerNotion, validerEnveloppeReferentiel, validerEvenement, EVENT_FIELDS_LIST } = require('./validate.js');
 
 const NOTION_VALIDE = {
   id: 'fr.comprendre-consigne',
@@ -124,10 +124,48 @@ describe('garde-fou déjà présent avant ce ticket — notion_id d\'un événem
   test('notion_id absent du référentiel -> invalide (c\'est ce contrôle qui a détecté la divergence de la fixture)', () => {
     const notionIds = new Set(['fr.comprendre-consigne']);
     const event = {
-      ts: '2026-10-05T10:00:00Z', grp: '601', defi_id: 'd', notion_id: 'maths.inexistante',
+      ts: '2026-10-05T10:00:00Z', niveau: '6e', defi_id: 'd', notion_id: 'maths.inexistante',
       palier: 'nI', set_id: 's', item_id: 'i', result: 1, ctx: 'classe', rang_local: 1, dt_jours: null,
     };
     assert.equal(validerEvenement(event, notionIds).valide, false);
+    assert.equal(validerEvenement({ ...event, notion_id: 'fr.comprendre-consigne' }, notionIds).valide, true); // témoin
+  });
+});
+
+describe('référentiel : slugs uniques (le defi_id ne porte que le slug, SPEC-moteur-a §6)', () => {
+  const env = (ids) => ({ version: '2.0', last_updated: '2026-12-06', notions: ids.map((id) => ({ id })) });
+  test('deux notions de même slug dans deux matières -> invalide, message explicite', () => {
+    assert.deepEqual(validerEnveloppeReferentiel(env(['fr.commun', 'maths.commun'])), {
+      valide: false, erreurs: ['slug "commun" en doublon (fr.commun, maths.commun) : le defi_id ne les distinguerait pas'],
+    });
+  });
+  test('slugs distincts -> valide ; le vrai référentiel a des slugs uniques', () => {
+    assert.deepEqual(validerEnveloppeReferentiel(env(['fr.a', 'maths.b'])), { valide: true });
+    assert.deepEqual(validerEnveloppeReferentiel(require('../data/referentiel.json')), { valide: true });
+  });
+});
+
+describe('schéma d\'événement : niveau (SPEC-moteur-a §6) remplace grp', () => {
+  const notionIds = new Set(['fr.comprendre-consigne']);
+  const ev = (champs) => ({
+    ts: '2026-10-05T10:00:00Z', niveau: '6e', defi_id: 'd', notion_id: 'fr.comprendre-consigne',
+    palier: 'nI', set_id: 's', item_id: 'i', result: 1, ctx: 'classe', rang_local: 1, dt_jours: null, ...champs,
+  });
+
+  test('EVENT_FIELDS_LIST = les 11 champs, niveau en 2e position', () => {
+    assert.deepEqual([...EVENT_FIELDS_LIST], ['ts', 'niveau', 'defi_id', 'notion_id', 'palier', 'set_id', 'item_id', 'result', 'ctx', 'rang_local', 'dt_jours']);
+  });
+
+  test('niveau ∈ {6e,5e,4e,3e} accepté ; hors ensemble ou absent -> invalide', () => {
+    for (const niveau of ['6e', '5e', '4e', '3e']) assert.equal(validerEvenement(ev({ niveau }), notionIds).valide, true, niveau);
+    for (const niveau of ['601', '6A', '2nde', '', undefined]) assert.equal(validerEvenement(ev({ niveau }), notionIds).valide, false, String(niveau));
+  });
+
+  test('ancien champ grp -> hors liste blanche, invalide', () => {
+    const { niveau, ...reste } = ev({});
+    assert.equal(niveau, '6e');
+    assert.equal(validerEvenement({ ...reste, grp: '601' }, notionIds).valide, false);
+    assert.equal(validerEvenement({ ...ev({}), grp: '601' }, notionIds).valide, false);
   });
 });
 

@@ -10,7 +10,6 @@
 const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 
-const CLASSES = require('../data/classes.json');
 const REFERENTIEL = require('../data/referentiel.json');
 const CATALOGUE = require('../data/catalogue-fonda.json');
 // Lot HISTORIQUE épinglé (6 cartes, relu par Éric) : toujours ouvert par ?set=, jamais par
@@ -119,7 +118,8 @@ const MOTEURS = require('../engine/moteurs.json');
 function creerFetchFactice({ calendrier = CALENDRIER, lots = {}, catalogue = CATALOGUE, moteurs = MOTEURS } = {}) {
   return async (chemin) => {
     if (chemin === 'fonda/engine/moteurs.json') return { ok: true, json: async () => JSON.parse(JSON.stringify(moteurs)) };
-    if (chemin.includes('classes.json')) return { ok: true, json: async () => CLASSES };
+    // classes.json n'est plus lu (SPEC-moteur-a §6 : plus de roster) : le servir ferait
+    // passer un fetch résiduel inaperçu ; il tombe donc dans l'échec générique ci-dessous.
     if (chemin.includes('referentiel.json')) {
       return global.__referentielEnPanne ? { ok: false } : { ok: true, json: async () => REFERENTIEL };
     }
@@ -165,10 +165,12 @@ async function demarrerBootstrap({ search, calendrier, lots, catalogue, journalF
 
 describe('defi introuvable (expiré / faute de frappe / semaine non programmée) -> entraînement, jamais d\'exception, jamais de page blanche', () => {
   const casDefiIntrouvable = [
-    { libelle: 'faute de frappe dans le slug', defi: 'defi_2026-w41_601_resolution-problmes' },
-    { libelle: 'semaine non programmée (absente du calendrier)', defi: 'defi_2026-w52_601_resolution-problemes' },
-    { libelle: 'semaine passée, jamais programmée pour ce niveau/notion', defi: 'defi_2024-w01_601_resolution-problemes' },
-    { libelle: 'grp syntaxiquement correct mais hors roster', defi: 'defi_2026-w41_609_resolution-problemes' },
+    { libelle: 'faute de frappe dans le slug', defi: 'defi_2026-w41_6e_resolution-problmes_nI' },
+    { libelle: 'semaine non programmée (absente du calendrier)', defi: 'defi_2026-w52_6e_resolution-problemes_nI' },
+    { libelle: 'semaine passée, jamais programmée pour ce niveau/notion', defi: 'defi_2024-w01_6e_resolution-problemes_nI' },
+    { libelle: 'même semaine, autre année (année validée à la résolution)', defi: 'defi_2027-w41_6e_resolution-problemes_nI' },
+    { libelle: 'palier sans entrée programmée', defi: 'defi_2026-w41_6e_resolution-problemes_nF' },
+    { libelle: 'ancien format par classe (bascule propre, plus résolu)', defi: 'defi_2026-w41_601_resolution-problemes' },
     { libelle: 'defi_id complètement malformé', defi: 'pas-un-defi-id' },
     { libelle: 'defi absent (paramètre manquant)', defi: undefined },
   ];
@@ -185,7 +187,7 @@ describe('defi introuvable (expiré / faute de frappe / semaine non programmée)
 
   test('calendrier totalement vide (état réel actuel, avant Moteur A) -> entraînement, pas de page blanche', async () => {
     const calendrierVide = { version: 1, last_updated: '', semaines: [] };
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: calendrierVide });
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: calendrierVide });
     const texte = (root.textContent || root.children.map((c) => c.textContent).join('')).trim();
     assert.ok(texte.length > 0);
   });
@@ -193,22 +195,25 @@ describe('defi introuvable (expiré / faute de frappe / semaine non programmée)
   test('aucune écriture localStorage n\'est tentée pour un défi introuvable (pas d\'émission T3)', async () => {
     let ecritures = 0;
     global.localStorage = { getItem: () => null, setItem: () => { ecritures += 1; } };
-    await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w52_601_resolution-problemes', calendrier: CALENDRIER });
+    await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w52_6e_resolution-problemes_nI', calendrier: CALENDRIER });
     assert.equal(ecritures, 0);
     delete global.localStorage;
   });
 });
 
 describe('defi résolu avec succès -> le lot programmé (set_id du calendrier) est rendu', () => {
-  test('un lien valide rend le lot dont le set_id vient du calendrier, avec la classe résolue', async () => {
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: CALENDRIER });
-    assert.match(texteDe(root), /classe 601/);
+  test('un lien valide rend le lot dont le set_id vient du calendrier, avec le niveau lu dans le defi_id', async () => {
+    const journal = [];
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER, journalFetch: journal });
+    assert.match(texteDe(root), /— niveau 6e/);
+    assert.doesNotMatch(texteDe(root), /classe/);
+    assert.equal(journal.some((c) => c.includes('classes.json')), false, 'classes.json n\'est plus chargé');
     assert.match(texteDe(root), /Carte 1 \/ 6/);
   });
 
   test('set_id programmé mais absent du catalogue publié -> « pas disponible », rien rendu', async () => {
     const cal = { ...CALENDRIER, semaines: [{ ...SEMAINE_41, entrees: [{ ...SEMAINE_41.entrees[0], set_id: 'set_fonda_resolution-problemes_nI_92' }] }] };
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: cal });
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: cal });
     assert.match(texteDe(root), /pas disponible/);
     assert.doesNotMatch(texteDe(root), /Carte 1/);
   });
@@ -552,17 +557,17 @@ describe('G4 — seuls les lots du catalogue publié, intacts et attestés, sont
 describe('chargement des dépendances FONDA en conditions navigateur (aucun global pré-injecté)', () => {
   const ORDRE = [
     'fonda/engine/catalogue.js?v=4',
-    'fonda/engine/evenements.js?v=3',
-    'fonda/engine/liens.js?v=4',
+    'fonda/engine/evenements.js?v=4',
+    'fonda/engine/liens.js?v=5',
     'fonda/engine/carte-reponse-produite.js?v=4',
   ];
   const MOTEUR = 'fonda/engine/moteur-correction-v1.js';
 
   test('lien de défi (calendrier) : graphe complet chargé dans l\'ordre, une seule fois, et le défi se lance', async () => {
     const journalScripts = [];
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: CALENDRIER, journalScripts });
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER, journalScripts });
     assert.deepEqual(journalScripts, [...ORDRE, MOTEUR], 'moteur chargé en dernier, après résolution de l\'entrée');
-    assert.match(texteDe(root), /classe 601/);
+    assert.match(texteDe(root), /— niveau 6e/);
     assert.match(texteDe(root), /Carte 1 \/ 6/);
   });
 
@@ -976,9 +981,9 @@ describe('retour vers l\'index depuis un paquet libre', () => {
     assert.ok(versIndex(root), 'retour index absent sur l\'écran de fin');
   });
 
-  test('défi de classe (calendrier, grp) : pas de lien vers l\'index (parcours de classe inchangé)', async () => {
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: CALENDRIER });
-    assert.match(texteDe(root), /classe 601/);
+  test('défi du calendrier (niveau) : pas de lien vers l\'index (parcours de classe inchangé)', async () => {
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER });
+    assert.match(texteDe(root), /— niveau 6e/);
     assert.equal(versIndex(root), undefined);
   });
 });
@@ -1181,30 +1186,31 @@ const semainesDe = (periodeId, bande = BANDE_MILIEU) => {
 };
 const entreesPeriode = (periodeId, bande = BANDE_MILIEU) => semainesDe(periodeId, bande).flatMap((x) => entreesDe(x.iso_week, bande));
 const entreesBande = (bande = BANDE_MILIEU) => CALENDRIER_REEL.semaines.flatMap((x) => entreesDe(x.iso_week, bande));
-const classesDu = (niveau) => CLASSES.filter((c) => c.startsWith(niveau[0]));
 const slugDe = (notionId) => notionId.slice(notionId.indexOf('.') + 1);
-// Page niveau : un lien par classe du niveau et par fiche LIÉE de la semaine.
-const liensAttendus = (niveau, iso) => classesDu(niveau).length * entreesDe(iso).filter(estLiee).length;
-// Couples EXACTS (classe × notion), multiplicité comprise : attendus (dérivés) et obtenus (page).
+const PALIER_TXT = { nI: 'Initial', nF: 'Final' };
+// Page niveau : UN lien par fiche LIÉE de la semaine, partagé par les classes du niveau.
+const liensAttendus = (niveau, iso) => entreesDe(iso).filter(estLiee).length;
+// Triplets EXACTS (niveau × notion × palier), multiplicité comprise : attendus (dérivés) et obtenus (page).
 const couplesAttendus = (niveau, iso, cal = CALENDRIER_REEL) => {
   const sem = cal.semaines.find((x) => x.iso_week === iso);
   const lies = sem.entrees.filter((e) => e.bande === BANDE_MILIEU && e.statut === 'publie' && PUBLIES_CAL.has(e.set_id));
-  return classesDu(niveau).flatMap((c) => lies.map((e) => `${c}×${slugDe(e.notion_id)}`)).sort();
+  return lies.map((e) => `${niveau}×${slugDe(e.notion_id)}×${e.palier}`).sort();
 };
 const couplesObtenus = (root, iso, cal = CALENDRIER_REEL) => {
-  const slugs = cal.semaines.find((x) => x.iso_week === iso).entrees.map((e) => slugDe(e.notion_id));
-  // Classe ET notion lues dans le defi_id de l'URL (defi_<année>-w<semaine>_<classe>_<slug>) ;
-  // le libellé affiché doit concorder avec la classe du lien.
+  const entrees = cal.semaines.find((x) => x.iso_week === iso).entrees;
+  // Niveau, notion et palier lus dans le defi_id de l'URL (grammaire SPEC-moteur-a §6) ;
+  // le libellé affiché doit concorder avec la notion et le palier du lien (aucun numéro de classe).
   return tousParClasse(root, 'fonda-lien-classe').map((li) => {
     const href = decodeURIComponent(li.children[1].href);
-    const m = /[?&]defi=defi_\d{4}-w(\d{1,2})_(\d{3})_([a-z0-9-]+)$/.exec(href);
+    const m = /[?&]defi=defi_(\d{4})-w(\d{1,2})_(6e|5e|4e|3e)_([a-z0-9-]+)_(nI|nF)$/.exec(href);
     assert.ok(m, `defi_id illisible : ${href}`);
-    assert.equal(Number(m[1]), iso, `semaine du defi_id : ${href}`);
-    assert.equal(li.children[0].textContent, m[2], `libellé ≠ classe du lien : ${href}`);
-    return `${m[2]}×${slugs.includes(m[3]) ? m[3] : 'AUTRE'}`;
+    assert.equal(Number(m[2]), iso, `semaine du defi_id : ${href}`);
+    const entree = entrees.find((e) => slugDe(e.notion_id) === m[4]);
+    const notion = entree && REFERENTIEL.notions.find((n) => n.id === entree.notion_id);
+    assert.equal(li.children[0].textContent, `${notion ? notion.libelle : '?'} — palier ${PALIER_TXT[m[5]]}`, `libellé ≠ notion/palier du lien : ${href}`);
+    return `${m[3]}×${entree ? m[4] : 'AUTRE'}×${m[5]}`;
   }).sort();
 };
-const PALIER_TXT = { nI: 'Initial', nF: 'Final' };
 const DIFFICULTE_TXT = { rouge: 'difficulté forte', ambre: 'difficulté moyenne', vert: 'difficulté faible' };
 // Calendrier SYNTHÉTIQUE mixte (indépendant des données réelles) : S45 bande milieu = maths
 // PUBLIÉE (au catalogue) + français PLANIFIÉE — garantit toujours les deux branches.
@@ -1402,6 +1408,7 @@ describe('?fonda=1 — accueil « Notions de la semaine » (porte : sélecteur d
     assert.ok(liens.some((h) => /choix=niveau$/.test(h)), 'changer de niveau');
     const prof = tousParClasse(root, 'fonda-cal-prof');
     assert.equal(prof.length, 1, 'accès enseignant mis en avant');
+    assert.equal(prof[0].textContent, 'Défis de la semaine (5e) — liens à partager →');
     assert.match(prof[0].href, new RegExp(`page=niveau&niveau=5e&semaine=${REF.S45.iso}$`), 'la semaine affichée est transmise');
   });
 
@@ -1496,16 +1503,38 @@ describe('?fonda=1&page=calendrier — page d\'affichage par période', () => {
   test('page niveau (parcours existant) avec le vrai calendrier v2 : liens des seules fiches PUBLIÉES de la semaine, jamais de lien planifié', async () => {
     const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=niveau&niveau=4e' });
     const liens = tousParClasse(root, 'fonda-lien-classe');
-    assert.equal(liens.length, liensAttendus('4e', REF.S45.iso), 'un lien par classe de 4e et par fiche publiée de la semaine');
-    assert.deepEqual(couplesObtenus(root, REF.S45.iso), couplesAttendus('4e', REF.S45.iso), 'couples classe × notion EXACTS (aucun doublon, aucun manque, jamais une planifiée)');
+    assert.equal(liens.length, liensAttendus('4e', REF.S45.iso), 'un lien par fiche publiée de la semaine (plus un par classe)');
+    assert.deepEqual(couplesObtenus(root, REF.S45.iso), couplesAttendus('4e', REF.S45.iso), 'triplets niveau × notion × palier EXACTS (aucun doublon, aucun manque, jamais une planifiée)');
   });
 
   test('page niveau, scénario MIXTE synthétique : liens maths seulement, jamais la fiche planifiée', async () => {
     const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=niveau&niveau=4e', calendrier: CALENDRIER_MIXTE });
-    const attendus = couplesAttendus('4e', REF.S45.iso, CALENDRIER_MIXTE);
-    assert.equal(attendus.length, classesDu('4e').length);
-    assert.ok(attendus.every((c) => c.endsWith('×grandeurs-mesures')));
-    assert.deepEqual(couplesObtenus(root, REF.S45.iso, CALENDRIER_MIXTE), attendus);
+    assert.deepEqual(couplesAttendus('4e', REF.S45.iso, CALENDRIER_MIXTE), ['4e×grandeurs-mesures×nI']);
+    assert.deepEqual(couplesObtenus(root, REF.S45.iso, CALENDRIER_MIXTE), ['4e×grandeurs-mesures×nI']);
+  });
+
+  test('année ISO par le front : semaine 01 commençant le lundi 2029-12-31 -> defi_2030-w1_…, et ce lien s\'ouvre', async () => {
+    const entree = { notion_id: 'maths.grandeurs-mesures', matiere: 'maths', palier: 'nI', bande: BANDE_MILIEU, difficulte: { valeur: 'rouge', source: 'priorite_initiale' }, statut: 'publie', set_id: 'set_fonda_grandeurs-mesures_nI_02' };
+    const cal = { version: 2, semaines: [{ iso_week: 1, du: '2029-12-31', au: '2030-01-04', entrees: [entree] }] };
+    const page = await demarrerBootstrap({ search: '?fonda=1&page=niveau&niveau=4e&semaine=1', calendrier: cal });
+    const liens = tousParClasse(page, 'fonda-lien-classe');
+    assert.equal(liens.length, 1);
+    const href = liens[0].children[1].href;
+    assert.ok(href.endsWith('?fonda=1&defi=defi_2030-w1_4e_grandeurs-mesures_nI'), href);
+    const defi = await demarrerBootstrap({ search: href.slice(href.indexOf('?')), calendrier: cal });
+    assert.match(texteDe(defi), /— niveau 4e/);
+    assert.match(texteDe(defi), /Carte 1 \//);
+    const autreAnnee = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2029-w1_4e_grandeurs-mesures_nI', calendrier: cal });
+    assert.match(texteDe(autreAnnee), /Entraînement libre/);
+  });
+
+  test('page niveau, scénario MIXTE : lien et libellé écrits en dur (defi_id par niveau, année ISO, aucun numéro de classe)', async () => {
+    assert.equal(REF.S45.iso, 45);
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=niveau&niveau=4e', calendrier: CALENDRIER_MIXTE });
+    const liens = tousParClasse(root, 'fonda-lien-classe');
+    assert.equal(liens.length, 1);
+    assert.equal(liens[0].children[0].textContent, 'Maîtriser grandeurs, mesures et unités — palier Initial');
+    assert.ok(liens[0].children[1].href.endsWith('?fonda=1&defi=defi_2026-w45_4e_grandeurs-mesures_nI'), liens[0].children[1].href);
   });
 });
 
@@ -1517,16 +1546,16 @@ describe('calendrier v2 — corrections après relecture Codex', () => {
     assert.equal(etatDuJour(CALENDRIER_REEL, new Date('2026-11-08T22:30:00Z')).semaine.iso_week, REF.S45.iso);
   });
 
-  test('week-end : l\'accueil (S45) et « Défis par classe » montrent la même semaine', async () => {
+  test('week-end : l\'accueil (S45) et « Défis de la semaine » montrent la même semaine', async () => {
     const accueil = await demarrerLe(REF.S45.dimanche, { search: '?fonda=1&niveau=4e' });
     const prof = tousParClasse(accueil, 'fonda-cal-prof')[0];
     assert.match(prof.href, new RegExp(`semaine=${REF.S45.iso}$`));
     const page = await demarrerLe(REF.S45.dimanche, { search: prof.href.slice(prof.href.indexOf('?')) });
-    assert.equal(tousParClasse(page, 'fonda-lien-classe').length, liensAttendus('4e', REF.S45.iso), 'liens par classe de S45, pas « Aucun défi »');
+    assert.equal(tousParClasse(page, 'fonda-lien-classe').length, liensAttendus('4e', REF.S45.iso), 'liens de S45, pas « Aucun défi »');
     assert.deepEqual(couplesObtenus(page, REF.S45.iso), couplesAttendus('4e', REF.S45.iso));
   });
 
-  test('vacances : « Défis par classe » vise la semaine de la reprise', async () => {
+  test('vacances : « Défis de la semaine » vise la semaine de la reprise', async () => {
     const accueil = await demarrerLe('2026-10-27', { search: '?fonda=1&niveau=5e' });
     assert.match(tousParClasse(accueil, 'fonda-cal-prof')[0].href, new RegExp(`semaine=${REF.S45.iso}$`));
   });
@@ -1566,7 +1595,7 @@ describe('page niveau ouverte directement : même règle de jour que l\'accueil 
     }
   });
 
-  test('accès direct sans semaine= le dimanche : liens par classe affichés', async () => {
+  test('accès direct sans semaine= le dimanche : liens du niveau affichés', async () => {
     const root = await demarrerLe(REF.S45.dimanche, { search: '?fonda=1&page=niveau&niveau=4e' });
     assert.equal(tousParClasse(root, 'fonda-lien-classe').length, liensAttendus('4e', REF.S45.iso));
     assert.deepEqual(couplesObtenus(root, REF.S45.iso), couplesAttendus('4e', REF.S45.iso));

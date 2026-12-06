@@ -19,9 +19,11 @@ Ce workflow ne touche à aucun des 9 workflows existants : nouveau chemin de web
 **1. Créer le Google Sheet BOX-FONDA**
 Un nouveau Sheet, avec une feuille nommée `Evenements` et ces 12 en-têtes en ligne 1, dans cet ordre exact :
 ```
-ts | grp | defi_id | notion_id | palier | set_id | item_id | result | ctx | rang_local | dt_jours | recu_serveur_ts
+ts | niveau | defi_id | notion_id | palier | set_id | item_id | result | ctx | rang_local | dt_jours | recu_serveur_ts
 ```
 (Les 11 premières colonnes = schéma PRD §3.2. La 12ᵉ = horodatage serveur, voir ci-dessus.)
+
+**Migration `grp` → `niveau` (sous-étape a de la mise en service, `docs/SPEC-moteur-a.md` §6)** : si le Sheet existe déjà avec l'en-tête `grp`, renommer cette colonne en `niveau` **avant** d'importer la nouvelle version du workflow (geste d'Éric). Le workflow refuse désormais tout corps portant `grp` ou un `defi_id` à l'ancien format par classe ; il exige un `defi_id` de la grammaire cible, cohérent en slug et palier avec `notion_id`/`palier`, **jamais** en niveau (décision 1b = B : un désaccord de niveau n'est pas un rejet).
 
 **2. Importer le JSON**
 Dans n8n : *Workflows → Add workflow → Import from File* → sélectionner `n8n/fonda-collecte/box-fonda-events.json`. Le workflow importé est **inactif** (`active: false`) — c'est l'état attendu, ne pas l'activer à cette étape.
@@ -36,7 +38,7 @@ Deux choses à régler dans le workflow importé, chacune marquée `CONFIGURER` 
 Dans n8n, ouvrir le workflow puis *Test workflow* (bouton en haut), avec un événement **factice** envoyé en POST sur l'URL de test du webhook (affichée par n8n pendant le test), par exemple :
 ```json
 {
-  "ts": "2026-10-05T10:00:00Z", "grp": "601", "defi_id": "defi_2026-w41_601_fractions",
+  "ts": "2026-10-05T10:00:00Z", "niveau": "6e", "defi_id": "defi_2026-w41_6e_resolution-problemes_nI",
   "notion_id": "maths.resolution-problemes", "palier": "nI", "set_id": "box_fonda_test01",
   "item_id": "it01", "result": 1, "ctx": "classe", "rang_local": 1, "dt_jours": null
 }

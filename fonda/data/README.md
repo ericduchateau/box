@@ -51,7 +51,7 @@ Extension additive du PRD §3.3 : `semaines[]` reste au premier niveau (lu par `
                              statut: "publie"|"planifie",
                              set_id } ] } ] }        // set_id SEULEMENT si statut = publie
 ```
-- **Bandes** (`BANDES`, `fonda/engine/liens.js`) : `c3` = 6e (601–605), `c4-milieu` = 5e + 4e (501–505, 401–405), `c4-fin` = 3e (301–305). `classes.json` reste la liste fermée, inchangée ; un test vérifie que chaque classe est dans une seule bande.
+- **Bandes** (`BANDES`, `fonda/engine/liens.js`) : `c3` = 6e, `c4-milieu` = 5e + 4e, `c4-fin` = 3e. Les liens de défi sont **par niveau** (un lien par entrée publiée, partagé par les classes du niveau, `docs/SPEC-moteur-a.md` §6) ; `classes.json` n'est plus lu.
 - **Contrainte dure** : une entrée `publie` pointe un `set_id` publié au catalogue pour la même notion et le même palier ; une entrée `planifie` n'a pas de `set_id` (case grisée, jamais de lien). Revérifié à l'affichage contre le catalogue chargé.
 - **Couleur** : la page lit `difficulte.valeur`. Au départ `source: priorite_initiale` (valeur = celle du référentiel, vérifiée) ; passer aux statistiques agrégées des cartes = réécrire `valeur` avec `source: stats_cartes`, sans toucher la page. Une valeur « nouvelle » (notion pas encore mesurée) sera ajoutée à l'enum avec ces statistiques.
 - **Étoiles** : `palier` (★ nI, ★★ nF). **Grisage** : par case (planifiée) ; une période n'est grisée en entier que si elle n'a aucune entrée pour la bande. `genere: true` = toutes les entrées de la période/bande publiées, et bilan obligatoire.
@@ -103,7 +103,7 @@ Le fichier d'événements passé à `moteur-a.js --evenements` doit être l'**ex
 
 ## `fonda/fixtures/events.sample.json` — PRD §3.2
 
-Jeu d'événements **synthétiques et anonymes** (aucune donnée réelle d'élève, aucun identifiant individuel). Couvre plusieurs `grp`, `ctx`, paliers, et deux niveaux de `rang_local` (avec `dt_jours: null` au rang 1, conforme au PRD). Sert de fixture pour le validateur et pour les tests du Moteur A (T3).
+Jeu d'événements **synthétiques et anonymes** (aucune donnée réelle d'élève, aucun identifiant individuel). Couvre les quatre `niveau` (6e à 3e), plusieurs `ctx`, paliers, et deux niveaux de `rang_local` (avec `dt_jours: null` au rang 1, conforme au PRD). Sert de fixture pour le validateur et pour les tests du Moteur A (T3). Les `defi_id` suivent la grammaire cible (`docs/SPEC-moteur-a.md` §6) : semaine ISO du `ts`, niveau, slug de la notion, palier.
 
 ---
 
@@ -152,7 +152,7 @@ Validé par `node --test fonda/scripts/generer-pilote-t6.test.js` (8 tests : sch
 
 ## `classes.json` (T3)
 
-Liste fermée des 20 classes de l'année, format canonique **3 chiffres sans lettre** (ex. `"601"`, pas `"6e1"`). C'est la seule source de vérité pour la validité d'un `grp` — voir [`fonda/engine/evenements.js`](../engine/evenements.js). À remettre à jour chaque rentrée.
+Liste des 20 classes de l'année, format **3 chiffres sans lettre** (ex. `"601"`). **N'est plus lu par aucun code** depuis la migration du `defi_id` au niveau (`docs/SPEC-moteur-a.md` §6) : l'événement porte un `niveau` ∈ {6e, 5e, 4e, 3e}, ensemble fixe, et les liens sont par niveau. Conservé sur décision d'Éric (suppression non actée).
 
 ## `destinataires.json`
 

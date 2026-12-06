@@ -11,10 +11,8 @@ const assert = require('node:assert/strict');
 const { viderFileEvenements } = require('./emission.js');
 const { soumettreTentative, lireFile, CLE_MESURE } = require('./evenements.js');
 
-const CLASSES = require('../data/classes.json');
 const REFERENTIEL = require('../data/referentiel.json');
 const NOTION_IDS = new Set(REFERENTIEL.notions.map((n) => n.id));
-const UNE_NOTION = REFERENTIEL.notions[0].id;
 
 // --- Stockage factice (zéro dépendance, même style que les tests T3/T4) ----------
 
@@ -28,12 +26,12 @@ function creerStockageFactice() {
 
 const CONTEXTE_BASE = {
   setId: 'box_fonda_test01',
-  notionId: UNE_NOTION,
+  niveau: '6e',
+  notionId: 'maths.resolution-problemes',
   palier: 'nI',
   ctx: 'classe',
   reussite: true,
   scored: true,
-  classesAutorisees: CLASSES,
   notionIdsConnus: NOTION_IDS,
   maintenant: () => new Date('2026-10-05T10:00:00Z'),
 };
@@ -44,7 +42,7 @@ function remplirFile(stockage, n) {
   for (let i = 0; i < n; i += 1) {
     soumettreTentative({
       ...CONTEXTE_BASE,
-      defiId: `defi_2026-w4${i}_601_fractions`,
+      defiId: `defi_2026-w4${i}_6e_resolution-problemes_nI`,
       itemId: `it0${i}`,
       stockage,
     });
@@ -145,7 +143,7 @@ describe('cas — corps limité STRICTEMENT aux 11 champs du schéma, rien d\'au
     assert.ok(corpsRecu, 'un envoi devait avoir lieu');
     assert.deepEqual(
       Object.keys(corpsRecu).sort(),
-      ['ctx', 'defi_id', 'dt_jours', 'grp', 'item_id', 'notion_id', 'palier', 'rang_local', 'result', 'set_id', 'ts'].sort(),
+      ['ctx', 'defi_id', 'dt_jours', 'item_id', 'niveau', 'notion_id', 'palier', 'rang_local', 'result', 'set_id', 'ts'],
     );
     assert.equal('uuid_fantome' in corpsRecu, false);
     assert.equal('ip' in corpsRecu, false);
@@ -198,16 +196,59 @@ describe('cas — corps limité STRICTEMENT aux 11 champs du schéma, rien d\'au
     assert.equal(resultat.invalides, 1);
   });
 
-  test('(critique Codex) grp incohérent avec le defi_id (falsifié) -> jamais envoyé', async () => {
+  // Falsifie le 1er événement en file, vide la file, renvoie le résultat et les corps envoyés.
+  async function viderApresFalsification(champs) {
     const stockage = creerStockageFactice();
     remplirFile(stockage, 1);
     const mesure = JSON.parse(stockage.getItem(CLE_MESURE));
-    mesure.file[0].grp = '999'; // ne correspond plus au grp encodé dans defi_id
+    Object.assign(mesure.file[0], champs);
     stockage.setItem(CLE_MESURE, JSON.stringify(mesure));
+    const corps = [];
+    const resultat = await viderFileEvenements({ stockage, webhookUrl: 'https://exemple/box-fonda-events', envoyer: async (_u, c) => { corps.push(c); return true; } });
+    return { resultat, corps };
+  }
 
-    const resultat = await viderFileEvenements({ stockage, webhookUrl: 'https://exemple/box-fonda-events', envoyer: async () => true });
+  test('niveau falsifié hors {6e,5e,4e,3e} (ex. un numéro de classe) -> jamais envoyé', async () => {
+    const { resultat, corps } = await viderApresFalsification({ niveau: '601' });
     assert.equal(resultat.invalides, 1);
     assert.equal(resultat.envoyes, 0);
+    assert.deepEqual(corps, []);
+  });
+
+  test('(1b = B) niveau différent de celui du defi_id -> ENVOYÉ tel quel (le désaccord n\'invalide pas)', async () => {
+    const { resultat, corps } = await viderApresFalsification({ niveau: '3e' });
+    assert.equal(resultat.invalides, 0);
+    assert.equal(resultat.envoyes, 1);
+    assert.equal(corps[0].niveau, '3e');
+    assert.equal(corps[0].defi_id, 'defi_2026-w40_6e_resolution-problemes_nI');
+  });
+
+  test('(P1) palier ou slug incohérent avec le defi_id -> jamais envoyé', async () => {
+    for (const champs of [{ palier: 'nF' }, { defi_id: 'defi_2026-w40_6e_comprendre-consigne_nI' }]) {
+      const { resultat, corps } = await viderApresFalsification(champs);
+      assert.equal(resultat.invalides, 1, JSON.stringify(champs));
+      assert.deepEqual(corps, []);
+    }
+  });
+
+  test('ancien format (grp, defi_id par classe) en file -> jamais envoyé', async () => {
+    const { resultat } = await viderApresFalsification({ niveau: undefined, grp: '601', defi_id: 'defi_2026-w40_601_resolution-problemes' });
+    assert.equal(resultat.invalides, 1);
+    assert.equal(resultat.envoyes, 0);
+  });
+});
+
+describe('clé de stockage v2 : une file à l\'ancienne clé fonda_evt_mesure n\'est jamais envoyée', () => {
+  test('ancienne file seule -> aucune tentative, ancienne donnée intacte', async () => {
+    const data = new Map();
+    const stockage = { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)) };
+    const ancien = JSON.stringify({ verrous: {}, historique: {}, file: [{ ts: '2026-10-05T10:00:00.000Z', grp: '601' }] });
+    stockage.setItem('fonda_evt_mesure', ancien);
+    let appels = 0;
+    const resultat = await viderFileEvenements({ stockage, webhookUrl: 'https://exemple/box-fonda-events', envoyer: async () => { appels += 1; return true; } });
+    assert.equal(appels, 0);
+    assert.equal(resultat.tentes, 0);
+    assert.equal(stockage.getItem('fonda_evt_mesure'), ancien);
   });
 });
 
