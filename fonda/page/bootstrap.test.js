@@ -93,7 +93,9 @@ function creerDocumentFactice({ echecs = new Set(), journalScripts = [], remplac
           const sri = 'sha256-' + cryptoTest.createHash('sha256').update(code).digest('base64');
           if (el.integrity !== sri || el.crossOrigin !== 'anonymous') { if (typeof el.onerror === 'function') el.onerror(new Error('SRI')); return; }
         }
-        vm.runInNewContext(code, { self: global.window, window: global.window, document: global.document, console, crypto: globalThis.crypto, TextEncoder });
+        // Date de l'hôte : dans un navigateur, bootstrap.js et les modules partagent UN realm
+        // (soumettreTentative teste `maintenant() instanceof Date` sur la date de bootstrap.js).
+        vm.runInNewContext(code, { self: global.window, window: global.window, document: global.document, console, crypto: globalThis.crypto, TextEncoder, Date });
         if (typeof el.onload === 'function') el.onload();
       }, 0);
     }
@@ -138,7 +140,11 @@ function creerFetchFactice({ calendrier = CALENDRIER, lots = {}, catalogue = CAT
   };
 }
 
-async function demarrerBootstrap({ search, calendrier, lots, catalogue, journalFetch, journalOptions, echecs, journalScripts, remplacements }) {
+// `config` : window.BOX_CONFIG (absent par défaut : mode dégradé de l'émission).
+// `reponseWebhook` : réponse du fetch factice À L'URL du webhook de collecte —
+// true (2xx), false (404), 'rejet' (erreur réseau), 'jamais' (ne répond jamais), ou une
+// fonction (chemin, options) -> Promise (réponse pilotée par le test).
+async function demarrerBootstrap({ search, calendrier, lots, catalogue, journalFetch, journalOptions, echecs, journalScripts, remplacements, config, reponseWebhook = false }) {
   const doc = creerDocumentFactice({ echecs, journalScripts, remplacements });
   // document.body.appendChild('fondaRoot' div) -> on l'intercepte pour pouvoir le relire
   const originalAppendChild = doc.body.appendChild.bind(doc.body);
@@ -146,10 +152,17 @@ async function demarrerBootstrap({ search, calendrier, lots, catalogue, journalF
 
   global.document = doc;
   global.window = { location: { search, origin: 'https://ericduchateau.github.io', pathname: '/box/index.html' } };
+  if (config !== undefined) global.window.BOX_CONFIG = config;
   const fetchFactice = creerFetchFactice({ calendrier, lots, ...(catalogue !== undefined ? { catalogue } : {}) });
   global.fetch = (chemin, options) => {
     if (journalFetch) journalFetch.push(chemin);
     if (journalOptions) journalOptions.push([chemin, options]);
+    if (config && chemin === config.WEBHOOK_FONDA_EVENTS) {
+      if (typeof reponseWebhook === 'function') return reponseWebhook(chemin, options);
+      if (reponseWebhook === 'jamais') return new Promise(() => {});
+      if (reponseWebhook === 'rejet') return Promise.reject(new Error('réseau'));
+      return Promise.resolve({ ok: reponseWebhook === true, status: reponseWebhook === true ? 200 : 404 });
+    }
     return fetchFactice(chemin);
   };
 
@@ -555,11 +568,15 @@ describe('G4 — seuls les lots du catalogue publié, intacts et attestés, sont
 // --- Chargement réel des dépendances navigateur (relecture Codex PR #2, #2/#3) ---------
 
 describe('chargement des dépendances FONDA en conditions navigateur (aucun global pré-injecté)', () => {
+  // validate.js AVANT evenements.js : evenements.js capture FondaValidate.validerEvenement
+  // à l'évaluation de son UMD (chargerScript idempotent : le premier chargé gagne).
   const ORDRE = [
+    'fonda/scripts/validate.js?v=1',
     'fonda/engine/catalogue.js?v=4',
     'fonda/engine/evenements.js?v=4',
     'fonda/engine/liens.js?v=5',
     'fonda/engine/carte-reponse-produite.js?v=4',
+    'fonda/engine/emission.js?v=1',
   ];
   const MOTEUR = 'fonda/engine/moteur-correction-v1.js';
 
@@ -572,8 +589,21 @@ describe('chargement des dépendances FONDA en conditions navigateur (aucun glob
   });
 
   test('page niveau avec défis programmés : FondaLiens disponible (plus de "FondaLiens is undefined")', async () => {
-    const root = await demarrerBootstrap({ search: '?fonda=1&page=niveau&niveau=6e&semaine=41', calendrier: CALENDRIER });
+    const journalScripts = [];
+    const root = await demarrerBootstrap({ search: '?fonda=1&page=niveau&niveau=6e&semaine=41', calendrier: CALENDRIER, journalScripts });
     assert.ok(trouverParClasse(root, 'fonda-liens-niveau'), 'liste de liens absente');
+    assert.deepEqual(journalScripts, ORDRE);
+  });
+
+  test('page calendrier (chargeur calendrier) : validate.js aussi AVANT evenements.js (même piège de capture)', async () => {
+    const journalScripts = [];
+    await demarrerBootstrap({ search: '?fonda=1&page=calendrier', calendrier: CALENDRIER, journalScripts });
+    assert.deepEqual(journalScripts, [
+      'fonda/scripts/validate.js?v=1',
+      'fonda/engine/catalogue.js?v=4',
+      'fonda/engine/evenements.js?v=4',
+      'fonda/engine/liens.js?v=5',
+    ]);
   });
 
   for (const fichier of ORDRE.map((s) => s.split('?')[0])) {
@@ -1599,5 +1629,579 @@ describe('page niveau ouverte directement : même règle de jour que l\'accueil 
     const root = await demarrerLe(REF.S45.dimanche, { search: '?fonda=1&page=niveau&niveau=4e' });
     assert.equal(tousParClasse(root, 'fonda-lien-classe').length, liensAttendus('4e', REF.S45.iso));
     assert.deepEqual(couplesObtenus(root, REF.S45.iso), couplesAttendus('4e', REF.S45.iso));
+  });
+});
+
+// --- Câblage de l'émission : quiz FONDA -> soumettreTentative -> webhook de collecte ---
+// Cas construit sur une entrée RÉELLE du calendrier : S50 (2026-12-07), bande c4-milieu,
+// maths.resolution-problemes nI, set_fonda_resolution-problemes_nI_02, lien niveau 5e.
+// Attendus écrits EN DUR (jamais recalculés par le code testé).
+
+const DEFI_S50 = 'defi_2026-w50_5e_resolution-problemes_nI';
+const SET_S50 = 'set_fonda_resolution-problemes_nI_02';
+const LIEN_S50 = `?fonda=1&defi=${DEFI_S50}`;
+const URL_WEBHOOK = 'https://n8n.srv868991.hstgr.cloud/webhook/box-fonda-events';
+const CONFIG_WEBHOOK = Object.freeze({ WEBHOOK_FONDA_EVENTS: URL_WEBHOOK });
+const CLE_MESURE_V2 = 'fonda_evt_mesure_v2';
+const INSTANT_REPONSE = '2026-12-08T10:17:42Z';
+const EVENEMENT_S50_IT01 = Object.freeze({
+  ts: '2026-12-08T10:00:00.000Z',
+  niveau: '5e',
+  defi_id: 'defi_2026-w50_5e_resolution-problemes_nI',
+  notion_id: 'maths.resolution-problemes',
+  palier: 'nI',
+  set_id: 'set_fonda_resolution-problemes_nI_02',
+  item_id: 'it01',
+  result: 1,
+  ctx: 'maison',
+  rang_local: 1,
+  dt_jours: null,
+});
+
+function creerStockage(init = {}) {
+  const m = new Map(Object.entries(init));
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { m.set(k, String(v)); },
+    _m: m,
+  };
+}
+const lireMesureV2 = (st) => { const brut = st.getItem(CLE_MESURE_V2); return brut === null ? null : JSON.parse(brut); };
+const attendreTicks = async (n = 20) => { for (let i = 0; i < n; i += 1) await new Promise((r) => setTimeout(r, 0)); };
+const appelsWebhook = (journalOptions) => journalOptions.filter(([chemin]) => chemin === URL_WEBHOOK);
+
+// Répond à la carte courante (saisie puis « Valider »), horloge figée à INSTANT_REPONSE.
+async function repondre(root, saisie) {
+  const input = tousParClasse(root, 'fonda-reponse-input')[0];
+  assert.ok(input, 'champ de réponse absent');
+  if (typeof saisie === 'function') saisie(input); else input.value = saisie;
+  mockCal.timers.enable({ apis: ['Date'], now: new Date(INSTANT_REPONSE) });
+  try { trouverBoutonParTexte(root, 'Valider').__click(); } finally { mockCal.timers.reset(); }
+  await attendreTicks();
+}
+
+// Lance un défi avec un stockage injecté ; nettoie toujours le global.
+async function avecStockage(stockage, fn) {
+  global.localStorage = stockage;
+  try { return await fn(); } finally { delete global.localStorage; }
+}
+
+describe('émission — globals navigateur (validate.js UMD chargé avant evenements.js)', () => {
+  test('FondaValidate, FondaEvenements, FondaEmission définis ; soumettreTentative émet (validerEvenement capturé)', async () => {
+    await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+    const w = global.window;
+    assert.equal(typeof w.FondaValidate.validerEvenement, 'function');
+    assert.equal(typeof w.FondaEvenements.soumettreTentative, 'function');
+    assert.equal(typeof w.FondaEmission.viderFileEvenements, 'function');
+    const st = creerStockage();
+    const r = w.FondaEvenements.soumettreTentative({
+      defiId: DEFI_S50, niveau: '5e', itemId: 'it01', setId: SET_S50, notionId: 'maths.resolution-problemes',
+      palier: 'nI', ctx: 'maison', reussite: true, scored: true, stockage: st, maintenant: () => new Date(INSTANT_REPONSE),
+    });
+    assert.equal(r.emis, true, `raison : ${r.raison}`);
+    assert.deepEqual({ ...r.event }, EVENEMENT_S50_IT01);
+  });
+});
+
+describe('émission — défi résolu, une carte comptée -> un événement sous fonda_evt_mesure_v2', () => {
+  test('r.compte=true : exactement un événement, 11 champs en dur (item_id réel du lot)', async () => {
+    assert.equal(require(`../data/lots/${SET_S50}.json`).cartes[0].item_id, 'it01', 'fixture : 1re carte du lot réel');
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      assert.match(texteDe(root), /— niveau 5e/);
+      assert.equal(lireMesureV2(st), null, 'rien écrit avant la première réponse');
+      await repondre(root, '5,70');
+    });
+    const mesure = lireMesureV2(st);
+    assert.equal(mesure.file.length, 1);
+    assert.deepEqual(mesure.file[0], EVENEMENT_S50_IT01);
+    assert.deepEqual(Object.keys(mesure.verrous), ['[2026,50,"set_fonda_resolution-problemes_nI_02","it01"]']);
+  });
+
+  test('item_id lu AU MOMENT de l\'émission (index courant, jamais figé) : 2e carte -> it02', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      await repondre(root, '5,70');
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      assert.match(texteDe(root), /Carte 2 \/ 5/);
+      await repondre(root, '11');
+    });
+    const file = lireMesureV2(st).file;
+    assert.deepEqual(file.map((e) => [e.item_id, e.result]), [['it01', 1], ['it02', 1]]);
+  });
+
+  test('réponse fausse : événement émis avec result 0', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      await repondre(root, '42');
+    });
+    assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, result: 0 }]);
+  });
+
+  test('r.compte=false (issue « erreur » technique) : AUCUNE écriture, navigation intacte', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      await repondre(root, (input) => {
+        Object.defineProperty(input, 'value', { get() { throw new Error('saisie illisible'); }, set() {}, configurable: true });
+      });
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '', 'la navigation suit le résultat');
+    });
+    assert.equal(lireMesureV2(st), null);
+    assert.deepEqual([...st._m.keys()], []);
+  });
+});
+
+describe('émission — entraînement libre : rien n\'est émis', () => {
+  test('page=carte&set=… : ni soumettreTentative, ni écriture, ni webhook (même avec une file en attente)', async () => {
+    const enAttente = { verrous: {}, historique: {}, file: [EVENEMENT_S50_IT01] };
+    const st = creerStockage({ [CLE_MESURE_V2]: JSON.stringify(enAttente) });
+    const journalOptions = [];
+    let appels = 0;
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: `?fonda=1&page=carte&set=${SET_S50}`, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+      const vraie = global.window.FondaEvenements.soumettreTentative;
+      global.window.FondaEvenements.soumettreTentative = (...a) => { appels += 1; return vraie(...a); };
+      assert.doesNotMatch(texteDe(root), /— niveau/);
+      await repondre(root, '5,70');
+    });
+    assert.equal(appels, 0);
+    assert.deepEqual(appelsWebhook(journalOptions), []);
+    assert.equal(st.getItem(CLE_MESURE_V2), JSON.stringify(enAttente), 'stockage strictement inchangé');
+  });
+});
+
+describe('émission — D2 niveau : box_fonda_niveau s\'il est valide, sinon celui du defi_id', () => {
+  const cas = [
+    { libelle: 'box_fonda_niveau = 4e -> 4e (même sur un lien 5e)', memorise: '4e', attendu: '4e' },
+    { libelle: 'box_fonda_niveau absent -> niveau du defi_id (5e)', memorise: undefined, attendu: '5e' },
+    { libelle: 'box_fonda_niveau hors {6e,5e,4e,3e} -> niveau du defi_id (5e)', memorise: '4eme', attendu: '5e' },
+  ];
+  for (const { libelle, memorise, attendu } of cas) {
+    test(libelle, async () => {
+      const st = creerStockage(memorise === undefined ? {} : { box_fonda_niveau: memorise });
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+        await repondre(root, '5,70');
+      });
+      assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, niveau: attendu }]);
+    });
+  }
+});
+
+describe('émission — D3 ctx : ?ctx= s\'il appartient à {df,maison,classe}, sinon maison', () => {
+  const cas = [
+    { ctx: 'df', attendu: 'df' },
+    { ctx: 'classe', attendu: 'classe' },
+    { ctx: 'bus', attendu: 'maison' },
+    { ctx: '', attendu: 'maison' },
+  ];
+  for (const { ctx, attendu } of cas) {
+    test(`?ctx=${ctx} -> ${attendu}`, async () => {
+      const st = creerStockage();
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: `${LIEN_S50}&ctx=${ctx}`, calendrier: CALENDRIER_REEL });
+        await repondre(root, '5,70');
+      });
+      assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, ctx: attendu }]);
+    });
+  }
+});
+
+describe('émission — D4/D5 webhook : envoi non bloquant, retrait sur 2xx seulement', () => {
+  test('js/config.js expose window.BOX_CONFIG.WEBHOOK_FONDA_EVENTS (chemin du workflow box-fonda-events)', () => {
+    const ctx = { window: {} };
+    vm.runInNewContext(fsTest.readFileSync(pathTest.join(__dirname, '../../js/config.js'), 'utf8'), ctx);
+    assert.equal(ctx.window.BOX_CONFIG.WEBHOOK_FONDA_EVENTS, 'https://n8n.srv868991.hstgr.cloud/webhook/box-fonda-events');
+    const wf = JSON.parse(fsTest.readFileSync(pathTest.join(__dirname, '../../n8n/fonda-collecte/box-fonda-events.json'), 'utf8'));
+    const chemins = wf.nodes.filter((n) => n.type === 'n8n-nodes-base.webhook').map((n) => n.parameters.path);
+    assert.ok(chemins.length > 0 && chemins.every((c) => c === 'box-fonda-events'));
+  });
+
+  test('sans URL (BOX_CONFIG absent) : fetch jamais appelé vers un webhook, l\'événement reste en file', async () => {
+    const st = creerStockage();
+    const journalFetch = [];
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, journalFetch });
+      await repondre(root, '5,70');
+    });
+    assert.ok(journalFetch.every((c) => c.startsWith('fonda/')), `fetch hors fichiers du dépôt : ${journalFetch}`);
+    assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
+  });
+
+  test('2xx : un POST JSON keepalive au webhook, puis l\'événement est retiré (verrou conservé)', async () => {
+    const st = creerStockage();
+    const journalOptions = [];
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+      await repondre(root, '5,70');
+    });
+    const appels = appelsWebhook(journalOptions);
+    assert.equal(appels.length, 1);
+    const { signal, ...options } = appels[0][1];
+    assert.deepEqual(options, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(EVENEMENT_S50_IT01),
+      keepalive: true,
+    });
+    assert.ok(signal instanceof AbortSignal, 'le POST porte un AbortSignal (délai maximal DELAI_ENVOI_MS)');
+    assert.equal(signal.aborted, false);
+    const mesure = lireMesureV2(st);
+    assert.deepEqual(mesure.file, []);
+    assert.deepEqual(Object.keys(mesure.verrous), ['[2026,50,"set_fonda_resolution-problemes_nI_02","it01"]']);
+  });
+
+  test('404 (ok=false) : l\'événement reste en file, inchangé', async () => {
+    const st = creerStockage();
+    const journalOptions = [];
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: false, journalOptions });
+      await repondre(root, '5,70');
+    });
+    assert.equal(appelsWebhook(journalOptions).length, 1);
+    assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
+  });
+
+  test('erreur réseau (fetch rejette) : aucune exception, l\'événement reste en file', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: 'rejet' });
+      await repondre(root, '5,70');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+    });
+    assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
+  });
+
+  test('webhook qui ne répond jamais : la révision n\'attend pas (carte suivante immédiatement)', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: 'jamais' });
+      await repondre(root, '5,70');
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      assert.match(texteDe(root), /Carte 2 \/ 5/);
+    });
+    assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
+  });
+
+  test('purge au chargement d\'un défi : une file en attente est envoyée avant toute réponse', async () => {
+    const st = creerStockage({ [CLE_MESURE_V2]: JSON.stringify({ verrous: {}, historique: {}, file: [EVENEMENT_S50_IT01] }) });
+    const journalOptions = [];
+    await avecStockage(st, async () => {
+      await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+    });
+    const appels = appelsWebhook(journalOptions);
+    assert.equal(appels.length, 1);
+    assert.equal(appels[0][1].body, JSON.stringify(EVENEMENT_S50_IT01));
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('stockage indisponible (localStorage lève) : aucune exception, navigation intacte', async () => {
+    const st = { getItem() { throw new Error('indisponible'); }, setItem() { throw new Error('indisponible'); } };
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true });
+      await repondre(root, '5,70');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+    });
+  });
+});
+
+// --- Mono-vidage : au plus un vidage en vol, demandes coalescées (relecture Codex #1) ---
+// Webhook à réponse DIFFÉRÉE, pilotée par le test : chaque POST reste en vol jusqu'à
+// liberer(). Attendus en dur (item_id littéraux), jamais recalculés.
+
+function webhookDiffere() {
+  const enAttente = [];
+  const corps = [];
+  return {
+    reponse: (chemin, options) => new Promise((resoudre, rejeter) => {
+      corps.push(JSON.parse(options.body));
+      const liberer = () => resoudre({ ok: true, status: 200 });
+      // Simule le délai dépassé : fetch rejette avec une AbortError (AbortSignal.timeout).
+      liberer.rejeter = () => rejeter(new DOMException('délai dépassé', 'TimeoutError'));
+      enAttente.push(liberer);
+    }),
+    enAttente,
+    corps,
+    async rejeterPremier() {
+      enAttente.shift().rejeter();
+      await attendreTicks();
+    },
+    async toutLiberer() {
+      for (let garde = 0; enAttente.length > 0 && garde < 20; garde += 1) {
+        enAttente.shift()();
+        await attendreTicks();
+      }
+    },
+  };
+}
+
+describe('émission — un seul vidage à la fois (pas de doublon quand un POST est en vol)', () => {
+  test('e1 en vol puis e2 émis : exactement deux POST (it01 puis it02), e1 jamais renvoyé, file vide', async () => {
+    const st = creerStockage();
+    const w = webhookDiffere();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      await repondre(root, '5,70');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'POST de e1 parti, encore en vol');
+      assert.equal(w.enAttente.length, 1);
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, '11');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'aucun second vidage tant que e1 est en vol');
+      await w.toutLiberer();
+    });
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it02']);
+    assert.deepEqual(w.corps[0], EVENEMENT_S50_IT01);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('purge au chargement encore en vol puis 1re réponse : coalescée, aucun POST en double', async () => {
+    const ancien = { ...EVENEMENT_S50_IT01, item_id: 'it05', ts: '2026-12-07T09:00:00.000Z' };
+    const st = creerStockage({ [CLE_MESURE_V2]: JSON.stringify({ verrous: {}, historique: {}, file: [ancien] }) });
+    const w = webhookDiffere();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it05'], 'purge partie au chargement, en vol');
+      await repondre(root, '5,70');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it05'], 'la 1re réponse attend la fin de la purge');
+      await w.toutLiberer();
+    });
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it05', 'it01']);
+    assert.equal(w.corps[0].ts, '2026-12-07T09:00:00.000Z');
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('demandes multiples pendant un vol : UNE seule relance, qui emporte tout ce qui a été ajouté', async () => {
+    const st = creerStockage();
+    const w = webhookDiffere();
+    let vidages = 0;
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      // Compte les vidages APRÈS la purge du chargement (file vide, déjà terminée).
+      const emission = global.window.FondaEmission;
+      const vraiVider = emission.viderFileEvenements;
+      emission.viderFileEvenements = (...args) => { vidages += 1; return vraiVider(...args); };
+      await repondre(root, '5,70');
+      for (const saisie of ['11', 'C']) {
+        trouverBoutonParTexte(root, 'Carte suivante →').__click();
+        await attendreTicks();
+        await repondre(root, saisie);
+      }
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01']);
+      assert.equal(vidages, 1, 'deux demandes pendant le vol : aucun vidage de plus');
+      await w.toutLiberer();
+    });
+    assert.equal(vidages, 2, 'le vidage de it01 + EXACTEMENT une relance coalescée');
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it02', 'it03']);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+});
+
+// --- Échecs pendant le mono-vidage (relecture Codex ciblée : délai, rejet, stockage) ---
+describe('émission — échecs d\'envoi : l\'ordonnanceur se libère, l\'événement reste en file', () => {
+  test('POST abandonné (délai dépassé -> fetch rejette) : drapeau libéré, la carte suivante renvoie it01 puis it02', async () => {
+    const st = creerStockage();
+    const w = webhookDiffere();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      await repondre(root, '5,70');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01']);
+      await w.rejeterPremier();
+      assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01], 'rejet : it01 reste en file');
+      assert.equal(w.enAttente.length, 0, 'aucune relance auto-entretenue après un échec');
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, '11');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01'], 'nouveau vidage parti : drapeau libéré');
+      await w.toutLiberer();
+    });
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01', 'it02']);
+    assert.deepEqual(w.corps[1], EVENEMENT_S50_IT01);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('rejet du POST en vol ALORS qu\'une demande attend : la relance repart et renvoie it01 (jamais perdu) puis it02', async () => {
+    const st = creerStockage();
+    const w = webhookDiffere();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      await repondre(root, '5,70');
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, '11');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'demande coalescée pendant le vol');
+      await w.rejeterPremier();
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01'], 'relance coalescée partie après le rejet');
+      await w.toutLiberer();
+    });
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01', 'it02']);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('stockage devenu indisponible entre deux vidages : no-op sans exception, file intacte, drapeau non figé', async () => {
+    const base = creerStockage();
+    let panne = false;
+    const st = {
+      getItem: (k) => { if (panne) throw new Error('indisponible'); return base.getItem(k); },
+      setItem: (k, v) => { if (panne) throw new Error('indisponible'); base.setItem(k, v); },
+    };
+    const corps = [];
+    let premier = true;
+    const reponse = (chemin, options) => {
+      corps.push(JSON.parse(options.body).item_id);
+      if (premier) { premier = false; return Promise.reject(new Error('réseau')); }
+      return Promise.resolve({ ok: true, status: 200 });
+    };
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: reponse });
+      await repondre(root, '5,70');
+      assert.deepEqual(corps, ['it01']);
+      const avantPanne = base.getItem(CLE_MESURE_V2);
+      panne = true;
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, '11');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '', 'navigation intacte');
+      assert.deepEqual(corps, ['it01'], 'stockage illisible : aucun POST');
+      assert.equal(base.getItem(CLE_MESURE_V2), avantPanne, 'file intacte (aucune écriture pendant la panne)');
+      panne = false;
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, 'C');
+    });
+    assert.deepEqual(corps, ['it01', 'it01', 'it03'], 'stockage revenu : vidage relancé (drapeau non figé)');
+    assert.deepEqual(lireMesureV2(base).file, []);
+  });
+
+  test('délai câblé : AbortSignal.timeout(10000) par POST ; son abandon fait rejeter le POST, it01 reste en file puis repart', async () => {
+    const st = creerStockage();
+    const delais = [];
+    const controleurs = [];
+    const vrai = AbortSignal.timeout;
+    AbortSignal.timeout = (ms) => { delais.push(ms); const c = new AbortController(); controleurs.push(c); return c.signal; };
+    const corps = [];
+    const enAttente = [];
+    // Faux fetch qui ne répond JAMAIS de lui-même : seul l'abandon de SON signal le fait rejeter.
+    const reponse = (chemin, options) => new Promise((resoudre, rejeter) => {
+      corps.push(JSON.parse(options.body).item_id);
+      const signal = options.signal;
+      assert.ok(signal, 'POST sans signal');
+      signal.addEventListener('abort', () => rejeter(signal.reason));
+      enAttente.push(() => resoudre({ ok: true, status: 200 }));
+    });
+    try {
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: reponse });
+        await repondre(root, '5,70');
+        assert.deepEqual(delais, [10000], 'un AbortSignal.timeout(10000) pour le POST de it01');
+        assert.deepEqual(corps, ['it01']);
+        controleurs[0].abort(new DOMException('délai dépassé', 'TimeoutError'));
+        enAttente.shift();
+        await attendreTicks();
+        assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01], 'POST abandonné : it01 reste en file');
+        trouverBoutonParTexte(root, 'Carte suivante →').__click();
+        await attendreTicks();
+        await repondre(root, '11');
+        assert.deepEqual(corps, ['it01', 'it01'], 'vidage suivant parti : drapeau libéré par l\'abandon');
+        assert.equal(controleurs[1].signal.aborted, false, 'signal NEUF pour le nouvel essai');
+        for (let garde = 0; enAttente.length > 0 && garde < 10; garde += 1) { enAttente.shift()(); await attendreTicks(); }
+      });
+    } finally { AbortSignal.timeout = vrai; }
+    assert.deepEqual(delais, [10000, 10000, 10000]);
+    assert.deepEqual(corps, ['it01', 'it01', 'it02']);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('AbortSignal.timeout présent mais qui LÈVE : le POST part quand même, sans signal, et l\'événement est retiré', async () => {
+    const st = creerStockage();
+    const journalOptions = [];
+    const vrai = AbortSignal.timeout;
+    AbortSignal.timeout = () => { throw new TypeError('implémentation défectueuse'); };
+    try {
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+        await repondre(root, '5,70');
+      });
+    } finally { AbortSignal.timeout = vrai; }
+    const appels = appelsWebhook(journalOptions);
+    assert.equal(appels.length, 1);
+    assert.equal(appels[0][1].signal, undefined);
+    assert.equal(appels[0][1].body, JSON.stringify(EVENEMENT_S50_IT01));
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('AbortSignal.timeout absent (ancien navigateur) : le POST part quand même, sans signal', async () => {
+    const st = creerStockage();
+    const journalOptions = [];
+    const vrai = AbortSignal.timeout;
+    delete AbortSignal.timeout;
+    try {
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+        await repondre(root, '5,70');
+      });
+    } finally { AbortSignal.timeout = vrai; }
+    const appels = appelsWebhook(journalOptions);
+    assert.equal(appels.length, 1);
+    assert.equal(appels[0][1].signal, undefined);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+});
+
+// --- Vrai parcours « seconde chance » (relecture Codex #2) --------------------------
+// Le moteur est verrouillé par version + SRI + registre (CDC §4.3) et les lots
+// historiques sont liés au moteur v1 figé (M1) : un moteur synthétique exigerait de
+// forger registre et catalogue. Le bouchon est donc posé à la frontière qui transmet
+// le résultat du moteur à onResultat : carte-reponse-produite.js (chargé sans SRI),
+// remplacé par un composant qui rejoue un scénario de résultats, un par clic « Valider ».
+const COMPOSANT_SCENARISE = `(function (root) {
+  root.FondaCarteReponseProduite = {
+    montrerCarteReponseProduite(container, { onResultat }) {
+      const bouton = document.createElement('button');
+      bouton.textContent = 'Valider';
+      bouton.addEventListener('click', () => { onResultat(root.__scenarioCarte.shift()); });
+      container.textContent = '';
+      container.appendChild(bouton);
+    },
+  };
+})(self);`;
+
+describe('émission — seconde chance : seule la 1re soumission (compte=true) émet', () => {
+  test('« presque » (compte=true, carte_terminee=false) puis seconde chance (compte=false) : un seul événement, result 0', async () => {
+    const st = creerStockage();
+    let soumissions = 0;
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, remplacements: { 'fonda/engine/carte-reponse-produite.js': COMPOSANT_SCENARISE } });
+      const evenements = global.window.FondaEvenements;
+      const vraiSoumettre = evenements.soumettreTentative;
+      evenements.soumettreTentative = (...args) => { soumissions += 1; return vraiSoumettre(...args); };
+      global.window.__scenarioCarte = [
+        { compte: true, reussite: false, carte_terminee: false },
+        { compte: false, reussite: true, carte_terminee: true },
+      ];
+      const cliquer = () => {
+        mockCal.timers.enable({ apis: ['Date'], now: new Date(INSTANT_REPONSE) });
+        // Par balise : le conteneur du bouchon a lui aussi « Valider » pour texte agrégé.
+        try { tousParTag(root, 'button').find((b) => b.textContent === 'Valider').__click(); } finally { mockCal.timers.reset(); }
+      };
+      cliquer();
+      await attendreTicks();
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, 'none', 'seconde chance ouverte');
+      assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, result: 0 }], 'émis dès la 1re soumission');
+      assert.equal(soumissions, 1);
+      cliquer();
+      await attendreTicks();
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+    });
+    assert.equal(soumissions, 1, 'compte=false : soumettreTentative jamais appelé (garde au point d\'appel, indépendante du verrou)');
+    const mesure = lireMesureV2(st);
+    assert.deepEqual(mesure.file, [{ ...EVENEMENT_S50_IT01, result: 0 }]);
+    assert.deepEqual(Object.keys(mesure.verrous), ['[2026,50,"set_fonda_resolution-problemes_nI_02","it01"]']);
   });
 });

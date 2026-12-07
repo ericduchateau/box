@@ -326,3 +326,102 @@ describe('validerCalendrier — calendar.json v2 (bandes, entrées planifiées, 
     assert.equal(validerCalendrier(null, {}).valide, false);
   });
 });
+
+// --- UMD : validate.js chargeable en navigateur (câblage de l'émission) -------------
+// evenements.js et emission.js lisent root.FondaValidate dans le navigateur : validate.js
+// doit s'y évaluer SANS module, require, fs, path ni __dirname, et n'y exposer QUE les
+// validateurs purs. Côté Node, exports inchangés et CLI strictement identique.
+const fsV = require('node:fs');
+const osV = require('node:os');
+const vmV = require('node:vm');
+const EXPORTS_VALIDATE = ['EVENT_FIELDS_LIST', 'validerCalendrier', 'validerEnveloppeReferentiel', 'validerEvenement', 'validerNotion', 'validerRelectureInterim'];
+
+describe('validate.js — UMD (navigateur) et CLI inchangé (Node)', () => {
+  test('évalué comme un <script> (vm, sans module/require) : FondaValidate exposé, validerEvenement opérationnel', () => {
+    const code = fsV.readFileSync(path.join(__dirname, 'validate.js'), 'utf8');
+    const fenetre = {};
+    const sorties = [];
+    vmV.runInNewContext(code, { self: fenetre, window: fenetre, console: { log: (m) => sorties.push(m) } });
+    assert.deepEqual(Object.keys(fenetre), ['FondaValidate']);
+    assert.deepEqual(Object.keys(fenetre.FondaValidate).sort(), EXPORTS_VALIDATE);
+    assert.deepEqual(sorties, [], 'aucune sortie CLI hors require.main');
+    const ev = {
+      ts: '2026-12-08T10:00:00.000Z', niveau: '5e', defi_id: 'defi_2026-w50_5e_resolution-problemes_nI',
+      notion_id: 'maths.resolution-problemes', palier: 'nI', set_id: 'set_fonda_resolution-problemes_nI_02',
+      item_id: 'it01', result: 1, ctx: 'maison', rang_local: 1, dt_jours: null,
+    };
+    // Objet issu d'un autre realm (vm) : comparaison par valeur JSON, pas par prototype.
+    assert.equal(JSON.stringify(fenetre.FondaValidate.validerEvenement(ev, ['maths.resolution-problemes'])), '{"valide":true}');
+    assert.equal(fenetre.FondaValidate.validerEvenement({ ...ev, ctx: 'bus' }, ['maths.resolution-problemes']).valide, false);
+    assert.ok(Object.isFrozen(fenetre.FondaValidate.EVENT_FIELDS_LIST));
+  });
+
+  test('Node : exports inchangés (mêmes 6 clés), aucun global FondaValidate posé', () => {
+    assert.deepEqual(Object.keys(require('./validate.js')).sort(), EXPORTS_VALIDATE);
+    assert.equal(globalThis.FondaValidate, undefined);
+  });
+
+  test('require() ne lance pas le CLI (aucune sortie, exitCode intact)', () => {
+    const r = require('node:child_process').spawnSync(process.execPath, ['-e', `require(${JSON.stringify(path.join(__dirname, 'validate.js'))})`], { encoding: 'utf-8' });
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, '');
+  });
+
+  // Copie jetable de fonda/ (scripts, engine, data, fixtures) : le CLI lit ROOT = ../ du script.
+  function copieFonda(alterer) {
+    const racine = fsV.mkdtempSync(path.join(osV.tmpdir(), 'fonda-cli-'));
+    for (const d of ['scripts', 'engine', 'data', 'fixtures']) {
+      fsV.cpSync(path.join(__dirname, '..', d), path.join(racine, 'fonda', d), { recursive: true });
+    }
+    alterer(path.join(racine, 'fonda'));
+    return racine;
+  }
+  function lancerCli(racine) {
+    const r = require('node:child_process').spawnSync(process.execPath, [path.join(racine, 'fonda', 'scripts', 'validate.js')], { encoding: 'utf-8', cwd: racine });
+    fsV.rmSync(racine, { recursive: true, force: true });
+    return r;
+  }
+  const majJson = (fichier, fn) => { const d = JSON.parse(fsV.readFileSync(fichier, 'utf8')); fn(d); fsV.writeFileSync(fichier, JSON.stringify(d)); };
+
+  test('CLI sur données altérées : mêmes lignes d\'erreur, même code de retour (1)', () => {
+    const r = lancerCli(copieFonda((f) => {
+      majJson(path.join(f, 'fixtures/events.sample.json'), (d) => { d.events[0].uuid = 'x'; d.events[1].ctx = 'bus'; });
+      majJson(path.join(f, 'data/dashboard.json'), (d) => { d.version = 'z'; });
+      majJson(path.join(f, 'data/referentiel.json'), (d) => { d.notions[0].axe = 'Rêver'; });
+    }));
+    assert.equal(r.status, 1);
+    const lignes = r.stdout.split('\n');
+    assert.equal(lignes[0], 'Box-FONDA — validation des contrats de données (T1)');
+    assert.match(lignes[1], /^\d+ vérification\(s\) exécutée\(s\)\.$/);
+    assert.deepEqual(lignes.slice(2), [
+      '',
+      '4 erreur(s) :',
+      '',
+      '  ✗ referentiel.json : notions[0] (fr.comprendre-consigne) — champs : axe "Rêver" invalide (attendu: Comprendre | Représenter | Raisonner | Exprimer)',
+      '  ✗ dashboard.json : enveloppe : "version" doit être un entier',
+      '  ✗ events.sample.json : events[0] : champ "uuid" hors schéma §3.2 (liste blanche stricte)',
+      '  ✗ events.sample.json : events[1] : ctx "bus" invalide (attendu: df | maison | classe)',
+      '',
+    ]);
+  });
+
+  test('CLI avec un fichier manquant : sortie exacte, code de retour 1', () => {
+    const r = lancerCli(copieFonda((f) => fsV.rmSync(path.join(f, 'data/coverage.json'))));
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, [
+      'Box-FONDA — validation des contrats de données (T1)',
+      '1 vérification(s) exécutée(s).',
+      '',
+      '1 erreur(s) :',
+      '',
+      '  ✗ fichiers présents : fichier manquant : fonda/data/coverage.json',
+      '',
+    ].join('\n'));
+  });
+
+  test('CLI sur les vraies données : sortie exacte « conforme », code 0', () => {
+    const r = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, 'validate.js')], { encoding: 'utf-8' });
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /^Box-FONDA — validation des contrats de données \(T1\)\n\d+ vérification\(s\) exécutée\(s\)\.\n✓ Tout est conforme\.\n$/);
+  });
+});

@@ -15,9 +15,11 @@
 // contrat catalogue-fonda/v1) et fonda/data/lots/<set_id>.json (lot-fonda/v1). Aucune
 // lecture de Drive ni de webhook. lancerDefi() résout le lot par set_id (lien d'index,
 // calendrier) ou, pour les anciens liens, par (notion, palier) via le catalogue ; il
-// rend les cartes via fonda/engine/carte-reponse-produite.js (T2). Émission
-// d'événements réels (T3/T5, /box-fonda-events) : chantier identifié, hors de ce
-// fichier — onResultat ne pilote que la navigation interne (G2/G3).
+// rend les cartes via fonda/engine/carte-reponse-produite.js (T2). Émission (T3/T5) :
+// pour un VRAI défi (contexte avec defiId) et une carte comptée (r.compte === true),
+// onResultat soumet la tentative (evenements.js, file locale fonda_evt_mesure_v2) puis
+// vide la file vers BOX_CONFIG.WEBHOOK_FONDA_EVENTS (emission.js), sans jamais bloquer
+// ni lever. Entraînement libre : rien n'est émis (G2/G3).
 // Dette identifiée (avec Moteur A) : deux lots nI/nF d'une même notion, même semaine,
 // même classe, ont le même defi_id ; l'année du defi_id n'est pas vérifiée.
 //
@@ -196,12 +198,20 @@
   // (moteur versionné, M1) : invalide les copies en cache — l'ancien catalogue.js
   // refuserait le champ « moteur » des entrées. evenements.js ?v=4 : defi_id par niveau
   // (SPEC-moteur-a §6), parserDefiId à 5 segments.
+  // validate.js EN PREMIER (câblage de l'émission) : evenements.js capture
+  // FondaValidate.validerEvenement À L'ÉVALUATION de son UMD, et chargerScript est
+  // idempotent (le premier chargé gagne) — chargé après, il serait ignoré à jamais.
+  // emission.js lit FondaEvenements et FondaValidate : chargé en dernier.
   async function chargerDependancesFonda() {
+    await chargerScript(CHEMIN_VALIDATE, 'FondaValidate');
     await chargerScript('fonda/engine/catalogue.js?v=4', 'FondaCatalogue');
     await chargerScript('fonda/engine/evenements.js?v=4', 'FondaEvenements');
     await chargerScript(CHEMIN_LIENS, 'FondaLiens');
     await chargerScript('fonda/engine/carte-reponse-produite.js?v=4', 'FondaCarteReponseProduite');
+    await chargerScript('fonda/engine/emission.js?v=1', 'FondaEmission');
   }
+
+  const CHEMIN_VALIDATE = 'fonda/scripts/validate.js?v=1';
 
   // ?v=4 (calendrier v2 : bandes, entrées planifiées sans lien) : invalide l'ancien
   // liens.js en cache, qui fabriquerait un lien pour une entrée sans set_id. ?v=5 : un
@@ -209,7 +219,9 @@
   const CHEMIN_LIENS = 'fonda/engine/liens.js?v=5';
 
   // Accueil « Notions de la semaine » et page calendrier : ni carte ni moteur.
+  // validate.js avant evenements.js ici aussi (même piège de capture, cf. ci-dessus).
   async function chargerDependancesCalendrier() {
+    await chargerScript(CHEMIN_VALIDATE, 'FondaValidate');
     await chargerScript('fonda/engine/catalogue.js?v=4', 'FondaCatalogue');
     await chargerScript('fonda/engine/evenements.js?v=4', 'FondaEvenements');
     await chargerScript(CHEMIN_LIENS, 'FondaLiens');
@@ -374,6 +386,14 @@
   // répond jamais ne doit pas laisser l'élève devant un « Chargement… » éternel —
   // passé ce délai, la promesse est rejetée et le .catch appelant affiche un message.
   const DELAI_CHARGEMENT_MS = 15000;
+  // Envoi d'un événement au webhook (relecture Codex mono-vidage) : borne CHAQUE POST,
+  // pas le vidage entier. Un POST sans réponse est abandonné passé ce délai -> fetch
+  // rejette -> ok=false (emission.js) -> l'événement reste en file et le vidage passe au
+  // suivant ; vidageEnCours ne se libère qu'à la fin du vidage COMPLET (N événements en
+  // échec : jusqu'à N × 10 s). Une demande coalescée relance alors, sinon c'est la
+  // prochaine réponse comptée. Borne indicative : l'horloge peut s'étirer si la page est
+  // suspendue (onglet en arrière-plan, appareil en veille).
+  const DELAI_ENVOI_MS = 10000;
   function avecDelai(promesse, ms) {
     let minuteur;
     const delai = new Promise((_, reject) => {
@@ -510,7 +530,8 @@
       return;
     }
 
-    lancerDefi(resolu);
+    // defiId porté jusqu'à l'émission : seul un vrai défi émet (jamais l'entraînement libre).
+    lancerDefi({ ...resolu, defiId });
   }
 
   // G4 — LISTE FERMÉE = fonda/data/catalogue-fonda.json (contrat catalogue-fonda/v1,
@@ -613,11 +634,15 @@
         moteur,
         carte: moteur.preparerCarte(lot.cartes[index]),
         badge: badgeDepuisEntree(entree),
-        // Navigation interne uniquement — AUCUN événement émis (T3/evenements.js,
-        // hors scope de ce chantier, cf. en-tête de fichier). G2/G3 intacts.
         // E1 (CDC §4.2) : « Carte suivante » seulement quand le moteur déclare la carte
         // terminée (pas pendant une seconde chance ouverte) ; issue « erreur » comprise.
-        onResultat(r) { if (r.carte_terminee === true) suivant.style.display = ''; },
+        // Puis émission (vrai défi + carte comptée seulement) ; item_id lu ICI, sur
+        // l'index courant — jamais figé au montage.
+        onResultat(r) {
+          if (r.carte_terminee === true) suivant.style.display = '';
+          const carte = lot.cartes[index];
+          emettreTentative(contexte, carte && carte.item_id, r);
+        },
       });
     }
 
@@ -662,12 +687,112 @@
     return { lot, entree, moteur };
   }
 
+  // --- Émission des tentatives (T3 evenements.js -> T5 emission.js) ----------------
+  // D2 niveau : box_fonda_niveau (sélecteur) s'il est valide, sinon celui du defi_id.
+  // D3 ctx : ?ctx= s'il est dans {df, maison, classe}, sinon « maison ».
+  // D4 URL : window.BOX_CONFIG.WEBHOOK_FONDA_EVENTS ; absente -> mode dégradé (la file
+  // reste en localStorage, rien n'est tenté). D5 : retrait de la file sur 2xx seulement
+  // (emission.js), vidage jamais attendu, jamais d'exception vers la révision.
+  const NIVEAUX_EMISSION = Object.freeze(['6e', '5e', '4e', '3e']);
+  const CTX_EMISSION = Object.freeze(['df', 'maison', 'classe']);
+
+  function stockageEmission() {
+    try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
+  }
+
+  function niveauEmission(contexte) {
+    const memorise = lireNiveauMemorise();
+    return NIVEAUX_EMISSION.includes(memorise) ? memorise : contexte.niveau;
+  }
+
+  function ctxEmission() {
+    const ctx = param('ctx');
+    return CTX_EMISSION.includes(ctx) ? ctx : 'maison';
+  }
+
+  function urlWebhookEvenements() {
+    const config = window.BOX_CONFIG;
+    const url = config && config.WEBHOOK_FONDA_EVENTS;
+    return typeof url === 'string' && url.length > 0 ? url : null;
+  }
+
+  // AbortSignal.timeout : Safari >= 16, Chrome >= 103. Absent (ancienne tablette) : envoi
+  // SANS délai plutôt qu'aucun envoi (un TypeError rejetterait chaque POST à jamais).
+  // Minuterie non référencée : ne retient jamais la page ni un processus Node.
+  function signalEnvoi() {
+    if (typeof AbortSignal !== 'function' || typeof AbortSignal.timeout !== 'function') return undefined;
+    try { return AbortSignal.timeout(DELAI_ENVOI_MS); } catch { return undefined; } // le repli n'empêche JAMAIS l'envoi
+  }
+
+  async function envoyerEvenement(url, corps) {
+    const reponse = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corps),
+      keepalive: true,
+      signal: signalEnvoi(),
+    });
+    return reponse.ok;
+  }
+
+  // Ordonnanceur MONO-VIDAGE, partagé par toute la page (purge au chargement + chaque
+  // carte comptée) : au plus un vidage en vol. Sans lui, un second vidage lancé pendant
+  // que le POST de l'événement 1 attend sa réponse relirait la file (l'événement 1 y est
+  // encore) et l'enverrait une seconde fois — doublon côté collecte (append). Une demande
+  // arrivée pendant un vidage est coalescée en UNE relance en fin de vidage (jamais
+  // perdue : elle prend les événements ajoutés entre-temps). Non bloquant, sans
+  // exception propagée. Limite : deux ONGLETS ne partagent pas cet indicateur (dette,
+  // même classe que la course cross-onglets du verrou, G6).
+  let vidageEnCours = false;
+  let vidageRedemande = false;
+
+  function planifierVidage() {
+    if (vidageEnCours) { vidageRedemande = true; return; }
+    let enVol;
+    try {
+      const webhookUrl = urlWebhookEvenements();
+      const stockage = stockageEmission();
+      if (!webhookUrl || !stockage || !window.FondaEmission) return;
+      enVol = window.FondaEmission.viderFileEvenements({ stockage, webhookUrl, envoyer: envoyerEvenement });
+    } catch { return; /* jamais bloquant */ }
+    vidageEnCours = true;
+    Promise.resolve(enVol)
+      .catch(() => {})
+      .finally(() => {
+        vidageEnCours = false;
+        if (vidageRedemande) { vidageRedemande = false; planifierVidage(); }
+      });
+  }
+
+  function emettreTentative(contexte, itemId, r) {
+    if (!contexte || !contexte.defiId || !r || r.compte !== true) return;
+    try {
+      window.FondaEvenements.soumettreTentative({
+        defiId: contexte.defiId,
+        niveau: niveauEmission(contexte),
+        itemId,
+        setId: contexte.setId,
+        notionId: contexte.notionId,
+        palier: contexte.palier,
+        ctx: ctxEmission(),
+        reussite: r.reussite,
+        scored: true,
+        stockage: stockageEmission(),
+        maintenant: () => new Date(),
+      });
+    } catch { /* jamais bloquant */ }
+    planifierVidage();
+  }
+
   function lancerDefi(contexte) {
     const root = racineFonda();
     avecDelai(preparerLot(contexte), DELAI_CHARGEMENT_MS)
       .then((r) => {
         if (r.indisponible) { afficherMessage(root, 'Ce défi n\'est pas disponible.'); return; }
         rendrePaquetCartes(root, r.lot, contexte, r.entree, r.moteur);
+        // Purge d'une file restée en attente (hors ligne, onglet fermé) : vrai défi
+        // seulement, non bloquante, après le rendu.
+        if (contexte && contexte.defiId) planifierVidage();
       })
       .catch(() => {
         afficherMessage(root, 'Impossible de charger ce défi pour le moment — réessaie plus tard.');

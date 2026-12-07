@@ -9,6 +9,9 @@ const BOX_CONFIG = {
   WEBHOOK_SET: 'https://n8n.srv868991.hstgr.cloud/webhook/box-set',
   WEBHOOK_QUESTION: 'https://n8n.srv868991.hstgr.cloud/webhook/box-question',
   WEBHOOK_DELETE: 'https://n8n.srv868991.hstgr.cloud/webhook/box-delete',
+  // Collecte des événements FONDA (workflow n8n box-fonda-events, POST). Workflow
+  // INACTIF tant qu'Éric ne l'active pas : les envois échouent, la file reste locale.
+  WEBHOOK_FONDA_EVENTS: 'https://n8n.srv868991.hstgr.cloud/webhook/box-fonda-events',
 
   // Couleurs par matiere (fond et texte du badge)
   MATIERES: {
@@ -30,6 +33,10 @@ const BOX_CONFIG = {
   // Mode demo : si true, utilise des donnees fictives
   DEMO_MODE: false
 };
+
+// Un const de premier niveau n'est pas une propriété de window : exposé explicitement
+// pour fonda/page/bootstrap.js, qui lit window.BOX_CONFIG.
+if (typeof window !== 'undefined') window.BOX_CONFIG = BOX_CONFIG;
 
 // --- Donnees de demo (a retirer en production) ---
 const DEMO_CATALOGUE = {
