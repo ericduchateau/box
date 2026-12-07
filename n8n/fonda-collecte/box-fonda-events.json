@@ -132,6 +132,7 @@
       "typeVersion": 4.5,
       "position": [960, -100],
       "parameters": {
+        "authentication": "serviceAccount",
         "operation": "append",
         "documentId": {
           "__rl": true,
@@ -158,17 +159,34 @@
             "rang_local": "={{ $json.rang_local }}",
             "dt_jours": "={{ $json.dt_jours }}",
             "recu_serveur_ts": "={{ $now.toISO() }}"
-          }
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "ts", "displayName": "ts", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "niveau", "displayName": "niveau", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "defi_id", "displayName": "defi_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "notion_id", "displayName": "notion_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "palier", "displayName": "palier", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "set_id", "displayName": "set_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "item_id", "displayName": "item_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "result", "displayName": "result", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "ctx", "displayName": "ctx", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "rang_local", "displayName": "rang_local", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "dt_jours", "displayName": "dt_jours", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "recu_serveur_ts", "displayName": "recu_serveur_ts", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
         "options": {}
       },
       "credentials": {
-        "googleSheetsOAuth2Api": {
+        "googleApi": {
           "id": "",
           "name": ""
         }
       },
-      "notes": "CONFIGURER : attacher un credential Google Sheets OAuth2 (peut reutiliser la connexion du meme compte Google que les autres workflows BOX, via une nouvelle credential de type 'Google Sheets'). 12 colonnes exactement : les 11 du schema PRD §3.2 + 'recu_serveur_ts' (horodatage de reception serveur, explicitement autorise par le ticket). JAMAIS de colonne IP/adresse/appareil."
+      "notes": "CONFIGURER : attacher un credential 'Google Service Account API' - Service Account (compte de service partage sur le Sheet en Editeur ; cle uniquement dans n8n, jamais dans le depot). 12 colonnes exactement, declarees dans columns.schema (sans ce schema, le node v4.5 echoue : 'Could not get parameter') : les 11 du schema PRD §3.2 + 'recu_serveur_ts' (horodatage de reception serveur, explicitement autorise par le ticket). JAMAIS de colonne IP/adresse/appareil."
     },
     {
       "id": "resp_ok",
