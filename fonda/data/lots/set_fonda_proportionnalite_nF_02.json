@@ -1,0 +1,96 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_proportionnalite_nF_02",
+  "notion_id": "maths.proportionnalite",
+  "palier": "nF",
+  "matiere": "Mathématiques",
+  "notion": "Raisonner avec proportionnalité et pourcentages",
+  "niveau": "Fondamentaux — Final (abouti)",
+  "revue_carte_par_carte": true,
+  "nb_cartes": 5,
+  "date_creation": "2026-12-08",
+  "cartes": [
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "Laquelle de ces situations est une situation de proportionnalité ?\nA. L'aire d'un carré selon la longueur de son côté.\nB. Le périmètre d'un carré selon la longueur de son côté.\nC. Le prix d'un forfait : 10 € fixes + 2 € par Go utilisé.\nRéponds par une lettre.",
+      "reponse": "B",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "B"
+      ],
+      "contexte": "reconnaitre-situation-proportionnelle-carre-forfait",
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "notion_id": "maths.proportionnalite"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Un abonnement de streaming coûte 20 € par mois. Son prix augmente de 10 %. Le mois suivant, ce nouveau prix baisse de 10 %. Quel est le prix final ?",
+      "reponse": "19,80 €",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "19,80 €",
+        "19,8 €",
+        "19,80",
+        "19,8",
+        "19.8"
+      ],
+      "contexte": "abonnement-streaming-hausse-puis-baisse",
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "notion_id": "maths.proportionnalite",
+      "unite": "€"
+    },
+    {
+      "item_id": "it04",
+      "numero": 4,
+      "question": "Une équipe de handball a gagné 18 matchs, ce qui représente 60 % des matchs qu'elle a joués. Combien de matchs a-t-elle joués au total ?\nA. 30\nB. 10,8\nC. 28\nRéponds par une lettre.",
+      "reponse": "A",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "A"
+      ],
+      "contexte": "equipe-matchs-gagnes-pourcentage",
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "notion_id": "maths.proportionnalite"
+    },
+    {
+      "item_id": "it05",
+      "numero": 5,
+      "question": "Une voiture consomme 6 L d'essence pour 100 km. Son réservoir peut contenir 45 L et il est rempli à 40 %. Quelle distance (en km) peut-elle parcourir avec cette quantité d'essence ?",
+      "reponse": "300 km",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "300 km",
+        "300"
+      ],
+      "contexte": "voiture-reservoir-autonomie",
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "notion_id": "maths.proportionnalite",
+      "unite": "km"
+    },
+    {
+      "item_id": "it06",
+      "numero": 6,
+      "question": "Voici trois tableaux (nombre de billets d'un musée → prix payé).\nA. 1 billet → 6 € ; 3 billets → 15 € ; 5 billets → 25 €\nB. 2 billets → 9 € ; 4 billets → 17 € ; 6 billets → 26 €\nC. 2 billets → 15 € ; 5 billets → 37,50 € ; 8 billets → 60 €\nQuel tableau est un tableau de proportionnalité ? Réponds par une lettre.",
+      "reponse": "C",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "C"
+      ],
+      "contexte": "musee-billets-tableau-proportionnel",
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "notion_id": "maths.proportionnalite"
+    }
+  ]
+}

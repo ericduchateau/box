@@ -1529,6 +1529,116 @@
         },
         "signature": "foKNuzRuXMwQTGJBc1tc7bLGYQH/hA+90xW1C5a0v1AHGav+H/pinGectXI6JFPjZKco2E45UINZy/7YiqLEDRbvaTXdHjwAIdbuVIVhSODQ0XxYF3MuKfubwtE3brm3tJR5VDGt0Yhw5ZQwj4LJ+O4On4p2nzZrZqM5V3PRAp7bAkFQs750YNtKjP3GVt1QreTIaJ1wJnA0EVCsGDw80Q91s7YH1x5L+z1CooUTgSRoLNjQYOgriXKm2a3P9W2te6ULoWK+PESK53GHdAYiSyHg1zZ80u/ImgTPaVr3FVGAFOM0IP1wcC4EnxT5rm0aWSkvYvqrjJq47ZrDhxHHyE+G909LEVZDPiE2yn6jnveSmGz+cN7abu5HkQUSg991eMZuOd2+omNsBhkrsO2PePcY9tUUaeqoZHveGJixHtIFyVmMYPDCL0OagNjKWljPZoNHcOV5930sz6OrgtrSxv6iXE2KgO3seXZk38umBAwjch4ArX7+92K/q7GfhRjs"
       }
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "notion_id": "maths.proportionnalite",
+      "palier": "nF",
+      "fichier": "lots/set_fonda_proportionnalite_nF_02.json",
+      "item_ids": [
+        "it02",
+        "it03",
+        "it04",
+        "it05",
+        "it06"
+      ],
+      "empreinte": "sha256:989416ec6ef6f8ae483a2b01dd3fe8f68dd86cb5342b4e2191b8c5d072cca9ed",
+      "moteur": {
+        "version": "v1",
+        "sha256": "ce14c3e497949913a37fd8daf6c57d2f0a96306e08f064bf9231600572ad1753"
+      },
+      "relecteur": {
+        "forme": "relue_par",
+        "nom_affiche": "Éric Duchateau",
+        "id": "eric"
+      },
+      "attestation": {
+        "type": "cloture-signee",
+        "charge": {
+          "schema": "attestation-cloture/v2",
+          "set_id": "set_fonda_proportionnalite_nF_02",
+          "notion_id": "maths.proportionnalite",
+          "palier": "nF",
+          "coeur": {
+            "action": "accepter",
+            "selection": [
+              "it02",
+              "it03",
+              "it04",
+              "it05",
+              "it06"
+            ],
+            "ecartees": [
+              "it01"
+            ],
+            "empreinte_relue": "sha256:ff592e65ef4184f95dc9f1119c1598895b6cc0c8f32b4ed8b8df61af5cf3a06c",
+            "empreinte_publiee": "sha256:989416ec6ef6f8ae483a2b01dd3fe8f68dd86cb5342b4e2191b8c5d072cca9ed",
+            "moteur": {
+              "version": "v1",
+              "sha256": "ce14c3e497949913a37fd8daf6c57d2f0a96306e08f064bf9231600572ad1753"
+            }
+          },
+          "sha256_instantane": "21f50b34ef8ab07bddc4459e99bab12a9df0845b036ee4e1cef9d664dca6b827",
+          "code_confirmation": "21f50b34ef8ab07b",
+          "confirmation": {
+            "mode": "auto",
+            "par": "eric",
+            "recue_par": "eric",
+            "le": "2026-12-08T17:26:20.663Z"
+          },
+          "fidelite_transmission": {
+            "atteste_par": "eric",
+            "le": "2026-12-08T17:26:29.263Z"
+          },
+          "relecteur_attribue": "eric",
+          "relecteur_egal_cloturer": true,
+          "provenances": [
+            {
+              "execution_id": "281694",
+              "workflow_id": "W1HAOtjAX3ILZBpX",
+              "statut": "success",
+              "demarree_le": "2026-12-08T17:21:32.592Z"
+            }
+          ],
+          "nb_fichiers_decision": 1,
+          "referentiel_version": "sha256:89ca206d86aa1afbad020550da9c04829a1b7ea5b68960b68bb8c4742192485d",
+          "moteur": {
+            "version": "v1",
+            "sha256": "ce14c3e497949913a37fd8daf6c57d2f0a96306e08f064bf9231600572ad1753"
+          },
+          "execution_cloture": {
+            "execution_id": "281695",
+            "workflow_id": "QrmJY4gguZEx7YoS",
+            "statut": "success",
+            "terminee_le": "2026-12-08T17:23:28.262Z"
+          },
+          "source_decisions": "page_relecture",
+          "generation": {
+            "execution_id": "281675",
+            "workflow_id": "vrqgtS5kQMvP9Ok5",
+            "statut": "success",
+            "demarree_le": "2026-12-08T09:31:41.142Z",
+            "terminee_le": "2026-12-08T09:32:19.385Z",
+            "modele": "claude-sonnet-5-5",
+            "empreinte_complete": "sha256:13fb5e2718e8e78254c8ac07826d7a569abbdf238ffc93db3ac8d50c4f77c7fc",
+            "journal_commit": "9b390c200ff5e3442785f7ebb2ac3ca33204661a",
+            "listing_debut_le": "2026-12-08T17:24:46.016Z",
+            "listing_fin_le": "2026-12-08T17:26:02.252Z"
+          },
+          "fin_saisie_le": null,
+          "revoque_le": "2026-12-08T17:23:25.462Z",
+          "levees": [],
+          "incidents_connus": [],
+          "cloture_le": "2026-12-08T17:26:29.267Z",
+          "badge": {
+            "forme": "relue_par",
+            "nom_affiche": "Éric Duchateau",
+            "id": "eric"
+          },
+          "cle_id": "eric-2026"
+        },
+        "signature": "vVbuz+SX+b+z5nwCIVpChfaWn4eXqpim1aBD7xUo3+PvC1+kN0wCYLftvYR9tAgERZkREQTOB3ujQ53G8ugE5dGPxFYTg2XBqKUavUSkKdJYrs12hppiFRmy2BC1Qa6KvBic3j3otqF5tq4IcMqt5fuvwEgyyC2HETNpKOHX2WtgUpGV94bGjHnpUeIP5NeLaGUXkzMew9DSIRH8c5G0QpVTkT4SR1lf5p6pE3eDWVponnPz4QM2GoidjlhcQOHgu5yLan7YLM++6+rjLZ2CUBSExQG7bCfaOUXoPfjssUM5zjT80HJaVMSCEtmjC13d0MWJ8IPUiprTxDt5FoWaspV3lpGO7vNXWM/6qweRtrgcJd7GHO3y4Ek3EI120U5Agnu92rbAIp9npEzIGjbl1WvteXDoOKhMKia3WID6csquny3IMKK57hC2owfDLMPz/Chw5rSl+yToO2uX3g9yj+03bXlHy8bp3VYADMpeMqTNBThGdbzThLtuuzLrec0U"
+      }
     }
   ]
 }
