@@ -1,0 +1,76 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_nombres-fractions-relatifs_nF_02",
+  "notion_id": "maths.nombres-fractions-relatifs",
+  "palier": "nF",
+  "matiere": "Mathématiques",
+  "notion": "Maîtriser nombres, fractions et relatifs",
+  "niveau": "Fondamentaux — Final (abouti)",
+  "revue_carte_par_carte": true,
+  "nb_cartes": 4,
+  "date_creation": "2026-12-08",
+  "cartes": [
+    {
+      "item_id": "it01",
+      "numero": 1,
+      "question": "Une nuit d'hiver, la température minimale a été de −6 °C. Dans la journée, l'écart entre la température maximale et la température minimale a été de 11 °C. Quelle a été la température maximale ?",
+      "reponse": "5 °C",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "5 °C",
+        "5"
+      ],
+      "contexte": "temperature-amplitude-journee",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nF_02",
+      "notion_id": "maths.nombres-fractions-relatifs",
+      "unite": "°C"
+    },
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "Inès lit 2/5 d'un roman le samedi, puis 0,25 du roman le dimanche. Quelle part du roman lui reste-t-il à lire ? A) 0,35 B) 0,65 C) 0,15",
+      "reponse": "A",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "A"
+      ],
+      "contexte": "lecture-roman-parts-restantes",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nF_02",
+      "notion_id": "maths.nombres-fractions-relatifs"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Un coureur a déjà parcouru une part du trajet comprise entre 2/3 et 3/4 du trajet total. Laquelle de ces parts est possible ? A) 0,6 B) 0,7 C) 0,8",
+      "reponse": "B",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "B"
+      ],
+      "contexte": "coureur-part-du-trajet",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nF_02",
+      "notion_id": "maths.nombres-fractions-relatifs"
+    },
+    {
+      "item_id": "it05",
+      "numero": 5,
+      "question": "Trois élèves écrivent la part de filles dans un club : A) 15/100 B) 0,15 C) 1,5 %. Une seule écriture ne désigne pas la même part que les deux autres. Laquelle ?",
+      "reponse": "C",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "C"
+      ],
+      "contexte": "club-sport-part-de-filles",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nF_02",
+      "notion_id": "maths.nombres-fractions-relatifs"
+    }
+  ]
+}
