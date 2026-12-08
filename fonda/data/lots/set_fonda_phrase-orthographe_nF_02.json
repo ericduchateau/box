@@ -1,0 +1,89 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_phrase-orthographe_nF_02",
+  "notion_id": "fr.phrase-orthographe",
+  "palier": "nF",
+  "matiere": "Français",
+  "notion": "Maîtriser la phrase et l'orthographe grammaticale",
+  "niveau": "Fondamentaux — Final (abouti)",
+  "revue_carte_par_carte": true,
+  "nb_cartes": 5,
+  "date_creation": "2026-12-08",
+  "cartes": [
+    {
+      "item_id": "it01",
+      "numero": 1,
+      "question": "Accorde le participe passé entre parenthèses : « Les filles de la classe voisine, après avoir longuement hésité devant la porte, sont (venir) nous voir. »",
+      "reponse": "venues",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "venues"
+      ],
+      "contexte": "sujet-eloigne-etre-venues",
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "Accorde le participe passé entre parenthèses : « Les photos que Léa et Inès ont (prendre) au sommet sont floues. »",
+      "reponse": "prises",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "prises"
+      ],
+      "contexte": "cod-antepose-photos-randonnee",
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Dans la phrase « Sur la plage résonnait le rire des enfants. », quel mot commande l'accord du verbe « résonnait » ? A) plage B) enfants C) rire",
+      "reponse": "C",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "C"
+      ],
+      "contexte": "sujet-inverse-plage-rire",
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it04",
+      "numero": 4,
+      "question": "Accorde l'adjectif entre parenthèses : « Les tomates de notre jardin, que maman cueille chaque matin, semblent (mûr) cette semaine. »",
+      "reponse": "mûres",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "mûres"
+      ],
+      "contexte": "attribut-sujet-tomates-jardin",
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it05",
+      "numero": 5,
+      "question": "Conjugue le verbe entre parenthèses au présent : « Toi qui (partir) demain, n'oublie pas ton passeport. »",
+      "reponse": "pars",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "pars"
+      ],
+      "contexte": "relative-pronom-toi-passeport",
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "notion_id": "fr.phrase-orthographe"
+    }
+  ]
+}

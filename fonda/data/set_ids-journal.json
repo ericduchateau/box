@@ -318,6 +318,12 @@
       "transition": "abandonne",
       "le": "2026-12-08",
       "ref": "2026-12-08-b98a3f89acc6:abandonne"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "transition": "publie",
+      "le": "2026-12-08T10:10:20.957Z",
+      "ref": "2026-12-08-601bfcaca704:publie"
     }
   ]
 }
