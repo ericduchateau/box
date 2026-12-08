@@ -276,6 +276,12 @@
       "transition": "abandonne",
       "le": "2026-11-24",
       "ref": "2026-11-22-199bc7e52938:abandonne"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-b98a3f89acc6"
     }
   ]
 }
