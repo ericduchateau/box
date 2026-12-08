@@ -324,6 +324,12 @@
       "transition": "publie",
       "le": "2026-12-08T10:10:20.957Z",
       "ref": "2026-12-08-601bfcaca704:publie"
+    },
+    {
+      "set_id": "set_fonda_lexique_nF_02",
+      "transition": "publie",
+      "le": "2026-12-08T17:03:51.178Z",
+      "ref": "2026-12-08-dd87479b39f7:publie"
     }
   ]
 }
