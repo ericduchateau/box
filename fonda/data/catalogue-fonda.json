@@ -1311,6 +1311,114 @@
         },
         "signature": "OrDGOcgyqKTs8iqFVYAW4YZPbsYrfQSEYsDio0nU1VxOi9FCX0xaP3xbtkM7IdKfnQY8xJigoNuZFEQ2ycKQH3petpNgHS/EueIKhQ3H9Wpv9Jziq/ogq72oSZEgxszVZc4LLwC5UjS4XNGr59qPyZiZD8appgRe0KVo14uUuvwchi3M/YDPZM9Nu1cjRB8ljs/L1ATzFokxHIq4dVV+W8h9qNZ2o2Ywi7j96co/x/U9Rv6VdWfoqUNjUPuWL7vfIISrl+ApvlTza28yzJPq0UeXB4EswlcfoqfW4XQxM+TbRzpzCB+Ivn6uqa+4lwnjldM/xCESUTMpewQ/vZvt9yA1PzFHlUeFqpij5+GMgen5oM4CIKJCW3eGHxdtqjqhHDr4kpKA5BCpCZo34X16JY4A8f2z0DwyRkpMBsVPdE+Hdbwb6jszyauJE3EyHs9vwerpGyFxa1g600qgI/+uOEd1ZdZPB7ArC9o7ks5wFmDivva9fZWa0HVaLH4vWYg/"
       }
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "notion_id": "fr.phrase-orthographe",
+      "palier": "nF",
+      "fichier": "lots/set_fonda_phrase-orthographe_nF_02.json",
+      "item_ids": [
+        "it01",
+        "it02",
+        "it03",
+        "it04",
+        "it05"
+      ],
+      "empreinte": "sha256:d381d2c88aec9a03ba0916fa0f3500b2a5b3f3bb2f5602a6707f09892e0333dd",
+      "moteur": {
+        "version": "v1",
+        "sha256": "ce14c3e497949913a37fd8daf6c57d2f0a96306e08f064bf9231600572ad1753"
+      },
+      "relecteur": {
+        "forme": "relue_par",
+        "nom_affiche": "un professeur",
+        "id": null
+      },
+      "attestation": {
+        "type": "cloture-signee",
+        "charge": {
+          "schema": "attestation-cloture/v2",
+          "set_id": "set_fonda_phrase-orthographe_nF_02",
+          "notion_id": "fr.phrase-orthographe",
+          "palier": "nF",
+          "coeur": {
+            "action": "accepter",
+            "selection": [
+              "it01",
+              "it02",
+              "it03",
+              "it04",
+              "it05"
+            ],
+            "ecartees": [],
+            "empreinte_relue": "sha256:d381d2c88aec9a03ba0916fa0f3500b2a5b3f3bb2f5602a6707f09892e0333dd",
+            "empreinte_publiee": "sha256:d381d2c88aec9a03ba0916fa0f3500b2a5b3f3bb2f5602a6707f09892e0333dd",
+            "moteur": {
+              "version": "v1",
+              "sha256": "ce14c3e497949913a37fd8daf6c57d2f0a96306e08f064bf9231600572ad1753"
+            }
+          },
+          "sha256_instantane": "c41a52e453d448942dd17b8428701884f28bce98ad98bfef4c7a22bb38dfca98",
+          "code_confirmation": "c41a52e453d44894",
+          "confirmation": {
+            "mode": "vive_voix",
+            "par": "justine",
+            "recue_par": "eric",
+            "le": "2026-12-08T10:02:01.881Z"
+          },
+          "fidelite_transmission": {
+            "atteste_par": "eric",
+            "le": "2026-12-08T10:02:06.141Z"
+          },
+          "relecteur_attribue": "justine",
+          "relecteur_egal_cloturer": false,
+          "provenances": [
+            {
+              "execution_id": "281680",
+              "workflow_id": "W1HAOtjAX3ILZBpX",
+              "statut": "success",
+              "demarree_le": "2026-12-08T09:52:50.590Z"
+            }
+          ],
+          "nb_fichiers_decision": 1,
+          "referentiel_version": "sha256:89ca206d86aa1afbad020550da9c04829a1b7ea5b68960b68bb8c4742192485d",
+          "moteur": {
+            "version": "v1",
+            "sha256": "ce14c3e497949913a37fd8daf6c57d2f0a96306e08f064bf9231600572ad1753"
+          },
+          "execution_cloture": {
+            "execution_id": "281681",
+            "workflow_id": "QrmJY4gguZEx7YoS",
+            "statut": "success",
+            "terminee_le": "2026-12-08T09:54:38.760Z"
+          },
+          "source_decisions": "page_relecture",
+          "generation": {
+            "execution_id": "281669",
+            "workflow_id": "vrqgtS5kQMvP9Ok5",
+            "statut": "success",
+            "demarree_le": "2026-12-08T09:28:35.758Z",
+            "terminee_le": "2026-12-08T09:29:09.010Z",
+            "modele": "claude-sonnet-5-5",
+            "empreinte_complete": "sha256:e4b5de1d8e3bdea0ba077547b9decfea83111dec4d70d9d5043c299783c3bad1",
+            "journal_commit": "9b390c200ff5e3442785f7ebb2ac3ca33204661a",
+            "listing_debut_le": "2026-12-08T09:59:30.498Z",
+            "listing_fin_le": "2026-12-08T10:00:32.304Z"
+          },
+          "fin_saisie_le": null,
+          "revoque_le": "2026-12-08T09:54:36.045Z",
+          "levees": [],
+          "incidents_connus": [],
+          "cloture_le": "2026-12-08T10:02:06.145Z",
+          "badge": {
+            "forme": "relue_par",
+            "nom_affiche": "un professeur",
+            "id": null
+          },
+          "cle_id": "eric-2026"
+        },
+        "signature": "HxkaN2FF6yJpN97U3HVWUOwq+2aZyc2vuPhqKYU4gfMvZDhfZhrdSSHJ0yieAVOUttHYFsjS2GqLT9900ur2wnQTrczRXFrc6sf3eoT7Uzai4RFvd56uLQes/+cip/GaXdV9OE1khOU3b3PJHReZzybd+VtHuoBVmsp4umdYXK1j3wnIWLJlou4NMDgAmsPpHQUeSKDWiHIh/o0Vut/U3BP7P6rMTItNfGNvb3C4/+NlvDzxYfBx6LIGRqrYl48OVONTTIsWzZthjQ1OUM9hqYrI4HVt/ioSJMQa1gsKWv5wWr8Wd6GY9/ST3EcpSNEOtzXpdtK4KaAuSHyfM+159jGN8YWX1cdlLZqo+qVT8QwWclspLZFPob+PhGc+2sgG0Un44CnG79DNamO9oyqawuE8YHEcXnqi7LnCDojDWCly1RsSTFitBEwBCx16SlbAgerDGAnIT2JgTbg2ELerS1q5KKtwYk2WxAGTYKxsZnw66eycCwZtA1X8BsBg8RO+"
+      }
     }
   ]
 }
