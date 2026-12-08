@@ -1,0 +1,109 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_lexique_nF_02",
+  "notion_id": "fr.lexique",
+  "palier": "nF",
+  "matiere": "Français",
+  "notion": "Mobiliser précisément le lexique",
+  "niveau": "Fondamentaux — Final (abouti)",
+  "revue_carte_par_carte": true,
+  "nb_cartes": 6,
+  "date_creation": "2026-12-08",
+  "cartes": [
+    {
+      "item_id": "it01",
+      "numero": 1,
+      "question": "Dans la phrase « Le vieux monsieur flânait, la fillette musardait, le touriste lambinait, le coureur détalait. », un seul verbe ne désigne pas une façon d'avancer lentement. Lequel ?",
+      "reponse": "détalait",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "sens",
+      "reponses_acceptees": [
+        "détalait",
+        "détaler",
+        "detalait",
+        "detaler"
+      ],
+      "contexte": "parc-verbes-de-deplacement-intrus",
+      "set_id": "set_fonda_lexique_nF_02",
+      "notion_id": "fr.lexique"
+    },
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "Dans un récit, le narrateur éprouve d'abord de l'inquiétude, puis de l'angoisse, et enfin ___. Quel mot complète le mieux cette gradation ?\nA) la terreur\nB) la gêne\nC) la méfiance",
+      "reponse": "A",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "A"
+      ],
+      "contexte": "gradation-emotion-recit-nocturne",
+      "set_id": "set_fonda_lexique_nF_02",
+      "notion_id": "fr.lexique"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Complète la phrase : « Le cambrioleur est entré dans la boutique par ___ : il a brisé la vitre de la porte. »\nA) infraction\nB) effraction\nC) affection",
+      "reponse": "B",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "B"
+      ],
+      "contexte": "cambriolage-paronymes-police",
+      "set_id": "set_fonda_lexique_nF_02",
+      "notion_id": "fr.lexique"
+    },
+    {
+      "item_id": "it04",
+      "numero": 4,
+      "question": "Léa rédige une lettre de recommandation pour son voisin, qui ne dépense jamais sans réfléchir. Elle veut le présenter de façon positive. Quel mot choisit-elle ?\nA) radin\nB) pingre\nC) économe",
+      "reponse": "C",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "C"
+      ],
+      "contexte": "lettre-recommandation-connotation-argent",
+      "set_id": "set_fonda_lexique_nF_02",
+      "notion_id": "fr.lexique"
+    },
+    {
+      "item_id": "it05",
+      "numero": 5,
+      "question": "Un détective entre dans une pièce vide. Parmi ces verbes de regard, un seul s'emploie uniquement quand on regarde une personne avec mépris, et ne convient donc pas pour une pièce : examiner, inspecter, scruter, toiser. Lequel ?",
+      "reponse": "toiser",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "sens",
+      "reponses_acceptees": [
+        "toiser",
+        "toisait",
+        "il toise"
+      ],
+      "contexte": "detective-verbe-regard-complement",
+      "set_id": "set_fonda_lexique_nF_02",
+      "notion_id": "fr.lexique"
+    },
+    {
+      "item_id": "it06",
+      "numero": 6,
+      "question": "« On lui annonça le déménagement. Le cœur lourd, il hocha la tête, rangea ses livres sans un mot et ferma sa valise : il savait que personne ne reviendrait sur cette décision. » Quel mot décrit le mieux son état d'esprit ?\nA) révolté\nB) résigné\nC) indifférent",
+      "reponse": "B",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "B"
+      ],
+      "contexte": "demenagement-etat-d-esprit-resigne",
+      "set_id": "set_fonda_lexique_nF_02",
+      "notion_id": "fr.lexique"
+    }
+  ]
+}
