@@ -282,6 +282,42 @@
       "transition": "reserve",
       "le": "2026-12-08",
       "ref": "2026-12-08-b98a3f89acc6"
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-e4ad849c5de2"
+    },
+    {
+      "set_id": "set_fonda_nombres-fractions-relatifs_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-999cb9027168"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-601bfcaca704"
+    },
+    {
+      "set_id": "set_fonda_sens-mot-inconnu_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-1118463a4a1a"
+    },
+    {
+      "set_id": "set_fonda_lexique_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-dd87479b39f7"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "transition": "abandonne",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-b98a3f89acc6:abandonne"
     }
   ]
 }
