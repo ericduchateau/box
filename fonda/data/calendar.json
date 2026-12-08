@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "last_updated": "2026-11-02",
+  "last_updated": "2026-12-08",
   "annee_scolaire": "2026-2027",
   "zone": "B",
   "source_vacances": "data.education.gouv.fr, jeu « fr-en-calendrier-scolaire » (Lille, zone B, 2026-2027), consulté le 2026-10-27",
@@ -55,7 +55,13 @@
       "libelle": "Noël → hiver",
       "du": "2027-01-04",
       "au": "2027-02-19",
-      "bandes": {}
+      "bandes": {
+        "c4-milieu": {
+          "genere": false,
+          "bilan": "",
+          "justification": "Pilote P3 c4-milieu : roulement activé — le Moteur A compose chaque semaine (1 français + 1 maths, priorité au référentiel). Paliers promus sur la maîtrise mesurée ; lots nF en réserve au catalogue."
+        }
+      }
     },
     {
       "id": "P4",
