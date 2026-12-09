@@ -1,0 +1,60 @@
+# Moteur A — roulement hebdomadaire (PRD §2/§8/§15.1, « Plan A »).
+#
+# Chaque dimanche, déroule le calendrier d'UNE semaine : le cœur déterministe
+# (fonda/engine/orchestration.js via fonda/scripts/moteur-a.js) choisit, pour la
+# prochaine semaine de classe non couverte, la notion due par matière et par bande,
+# parmi les lots DÉJÀ PUBLIÉS, puis réécrit calendar/coverage/dashboard/état et
+# committe. Aucune création de contenu (c'est le Moteur B), aucune relecture : le
+# roulement ne touche qu'aux JSON de données.
+#
+# v1 (aucun trafic élève) : événements = tableau VIDE. Quand la collecte aura du
+# trafic (après gate B), une étape amont lira le Sheet box-fonda-events (compte de
+# service, secret GitHub) → events.json (tableau nu, schéma PRD §3.2, NON committé).
+#
+# Portée = `design` seulement. Les élèves ne voient le calendrier qu'après un
+# déploiement production design→main (manuel, sur go d'Éric) : ce cron ne déploie pas.
+#
+# Déclenchable aussi à la main (workflow_dispatch). Idempotent : moteur-a.js n'ajoute
+# qu'une semaine, et seulement une fois « aujourd'hui » dépassée la dernière couverte ;
+# il ne committe que s'il y a un diff.
+
+name: moteur-a (roulement hebdomadaire)
+
+on:
+  schedule:
+    # Dimanche 21:10 UTC = 22:10 Paris l'hiver (23:10 l'été — GitHub Actions ignore le
+    # changement d'heure). Minute non ronde : les crons à :00 sont souvent retardés.
+    - cron: '10 21 * * 0'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# Jamais deux passes en parallèle (le module 7 laisse l'exclusion mutuelle au cron).
+concurrency:
+  group: moteur-a
+  cancel-in-progress: false
+
+jobs:
+  rouler:
+    name: passe hebdomadaire
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: design
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Identité git de la passe
+        run: |
+          git config user.name  'Moteur A (cron)'
+          git config user.email 'actions@github.com'
+      - name: Événements (v1, aucun trafic → tableau vide)
+        run: printf '[]' > "$RUNNER_TEMP/events.json"
+      - name: Passe Moteur A (déroule, écrit les 4 sorties, committe)
+        run: node fonda/scripts/moteur-a.js --evenements "$RUNNER_TEMP/events.json" --commit
+      - name: Garde-fou — validation des contrats de données
+        run: node fonda/scripts/validate.js
+      - name: Pousser sur design
+        run: git push origin HEAD:design
