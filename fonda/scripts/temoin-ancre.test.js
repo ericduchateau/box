@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const EMPREINTE_TEMOIN = 'sha256:a941e99fb6af4ecf7de668fa76a370b786b9d02ad1a4e2edf6f1c6cccb5a9eb5';
+const EMPREINTE_TEMOIN = 'sha256:04cee0a1539ffb4754bfd9ffc286753b8258bd441a266b3e473e0ddedddf3190';
 const RACINE = path.resolve(__dirname, '..', '..');
 
 test('ancre : empreinte du témoin = constante, et consignée au CDC §21.8', () => {
