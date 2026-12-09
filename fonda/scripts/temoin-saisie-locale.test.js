@@ -96,6 +96,8 @@ const LISTE_FERMEE = new Set([
   'fonda/engine/emission.js', 'fonda/engine/emission.test.js',
   'fonda/page/bootstrap.js', 'fonda/page/bootstrap.test.js',
   'fonda/scripts/validate.test.js',
+  // Mise en service : cron hebdomadaire du Moteur A (roulement, Plan A, CDC §21.8 / PRD §15.1).
+  '.github/workflows/moteur-a.yml',
 ]);
 // orchestrer-lots.test.js (décision d'Éric, P1) : SEULE substitution autorisée = la ligne d'empreinte
 // de signer-cloture.js du tripwire + le commentaire qui l'explique ; comparaison OCTET POUR OCTET.
