@@ -1,0 +1,388 @@
+{
+  "version": 1,
+  "annees": {
+    "2026-2027": {
+      "horloge": "2027-02-16",
+      "frequence": {
+        "periode_id": "P3",
+        "frequences": [
+          {
+            "notion_id": "fr.changer-representation",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.changer-representation",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.comprendre-consigne",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.comprendre-consigne",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.inference-implicite",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.inference-implicite",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.lexique",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.lexique",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.phrase-orthographe",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.phrase-orthographe",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.sens-mot-inconnu",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.sens-mot-inconnu",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.comprendre-document",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.comprendre-document",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.geometrie",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.geometrie",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.grandeurs-mesures",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.grandeurs-mesures",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.nombres-fractions-relatifs",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.nombres-fractions-relatifs",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.proportionnalite",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.proportionnalite",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.resolution-problemes",
+            "palier": "nI",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.resolution-problemes",
+            "palier": "nF",
+            "intervalle_semaines": 4,
+            "mouvement": "stable",
+            "occurrence_prise_en_compte": null
+          }
+        ],
+        "ignores": {
+          "hors_referentiel": 0,
+          "etat_hors_referentiel": 0
+        }
+      },
+      "promotion": {
+        "periode_id": "P3",
+        "paliers": [
+          {
+            "notion_id": "fr.changer-representation",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.changer-representation",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.comprendre-consigne",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.comprendre-consigne",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.inference-implicite",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.inference-implicite",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.lexique",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.lexique",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.phrase-orthographe",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.phrase-orthographe",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.sens-mot-inconnu",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "fr.sens-mot-inconnu",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.comprendre-document",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.comprendre-document",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.geometrie",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.geometrie",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.grandeurs-mesures",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.grandeurs-mesures",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.nombres-fractions-relatifs",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.nombres-fractions-relatifs",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.proportionnalite",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.proportionnalite",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.resolution-problemes",
+            "palier": "nI",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          },
+          {
+            "notion_id": "maths.resolution-problemes",
+            "palier": "nF",
+            "passes_vertes": 0,
+            "jalon": false,
+            "occurrence_prise_en_compte": null
+          }
+        ],
+        "ignores": {
+          "hors_referentiel": 0,
+          "etat_hors_referentiel": 0
+        }
+      },
+      "trou": {
+        "periode_id": "P3",
+        "trous": [],
+        "hors_format": [
+          {
+            "notion_id": "fr.changer-representation",
+            "palier": "nI",
+            "type": "structurel"
+          },
+          {
+            "notion_id": "maths.comprendre-document",
+            "palier": "nI",
+            "type": "structurel"
+          },
+          {
+            "notion_id": "maths.geometrie",
+            "palier": "nI",
+            "type": "structurel"
+          }
+        ],
+        "historique": [],
+        "ignores": {
+          "hors_referentiel": 0,
+          "etat_hors_referentiel": 0
+        }
+      }
+    }
+  }
+}

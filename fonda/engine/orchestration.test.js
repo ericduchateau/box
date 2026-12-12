@@ -588,7 +588,7 @@ describe('orchestration — données réelles du dépôt', () => {
 
   test('le calendar.json produit reste valide (validerCalendrier), avec et sans menu', () => {
     const tronque = { ...calendrier, semaines: calendrier.semaines.filter((s) => s.du <= '2026-11-30') };
-    for (const [c, aujourdhui] of [[tronque, '2026-12-06'], [calendrier, '2026-12-20'], [calendrier, '2027-01-17']]) {
+    for (const [c, aujourdhui] of [[tronque, '2026-12-06'], [calendrier, '2027-03-10'], [calendrier, '2027-03-24']]) {
       const r = orchestrer({ evenements: [], calendrier: c, referentiel, catalogue, etat: null, aujourdhui });
       assert.ok(r.calendar.semaines.length > c.semaines.length, aujourdhui);
       assert.deepEqual(validerCalendrier(r.calendar, { referentiel, catalogue }), { valide: true }, aujourdhui);
