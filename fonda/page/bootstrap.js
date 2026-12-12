@@ -207,7 +207,7 @@
     await chargerScript('fonda/engine/catalogue.js?v=4', 'FondaCatalogue');
     await chargerScript('fonda/engine/evenements.js?v=4', 'FondaEvenements');
     await chargerScript(CHEMIN_LIENS, 'FondaLiens');
-    await chargerScript('fonda/engine/carte-reponse-produite.js?v=4', 'FondaCarteReponseProduite');
+    await chargerScript('fonda/engine/carte-reponse-produite.js?v=5', 'FondaCarteReponseProduite');
     await chargerScript('fonda/engine/emission.js?v=1', 'FondaEmission');
   }
 
