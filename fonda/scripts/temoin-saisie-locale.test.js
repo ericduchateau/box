@@ -98,6 +98,9 @@ const LISTE_FERMEE = new Set([
   'fonda/scripts/validate.test.js',
   // Mise en service : cron hebdomadaire du Moteur A (roulement, Plan A, CDC §21.8 / PRD §15.1).
   '.github/workflows/moteur-a.yml',
+  // Correctifs UX d'entrée (chantier 2026-12-12) : garde « saisie vide » + casse des QCM-lettres.
+  'fonda/engine/carte-reponse-produite.js', 'fonda/engine/carte-reponse-produite.test.js',
+  'fonda/engine/moteur-correction-v1.test.js',
 ]);
 // orchestrer-lots.test.js (décision d'Éric, P1) : SEULE substitution autorisée = la ligne d'empreinte
 // de signer-cloture.js du tripwire + le commentaire qui l'explique ; comparaison OCTET POUR OCTET.

@@ -522,3 +522,63 @@ describe('carte-reponse-produite — écarts volontaires E1/E2 et badge (CDC §4
     assert.throws(() => montrerCarteReponseProduite(creerElementFactice('div'), { carte: {} }), /moteur et carte requis/);
   });
 });
+
+// Correctifs UX d'entrée (chantier 2026-12-12) : garde « saisie vide » (fausse
+// manipulation : Entrée/clic à vide) et casse des QCM-lettres (« a » vaut « A »).
+describe('carte-reponse-produite — garde saisie vide + casse des QCM-lettres', () => {
+  test('saisie vide (Entrée puis clic à vide) : aucune soumission, rien compté, input non verrouillé', () => {
+    const { input, bouton, resultats } = monterCarte({
+      question: 'Choisis A, B ou C',
+      profil_correction: 'exact',
+      reponses_acceptees: ['A', 'B', 'C'],
+    });
+    input.value = '';
+    input.__keydown('Enter');
+    bouton.__click();
+    input.value = '   '; // que des espaces -> toujours vide
+    bouton.__click();
+    assert.equal(resultats.length, 0, 'aucune soumission sur saisie vide');
+    assert.equal(input.disabled, false, 'input reste actif (on attend une vraie réponse)');
+  });
+
+  test('après une saisie vide ignorée, une vraie réponse est bien prise en compte', () => {
+    const { input, bouton, resultats } = monterCarte({
+      question: 'Réponse ?', profil_correction: 'exact', reponses_acceptees: ['A'],
+    });
+    input.value = '';
+    bouton.__click();                 // ignoré
+    input.value = 'A';
+    bouton.__click();                 // comptée
+    assert.equal(resultats.length, 1);
+    assert.equal(resultats[0].reussite, true);
+  });
+
+  test('QCM lettre, profil exact : « a » tapé vaut « A » accepté', () => {
+    const { input, bouton, resultats, bruts } = monterCarte({
+      question: 'Réponse ?', profil_correction: 'exact', reponses_acceptees: ['A'],
+    });
+    input.value = 'a';
+    bouton.__click();
+    assert.equal(resultats.length, 1);
+    assert.equal(resultats[0].reussite, true, '« a » accepté comme « A »');
+    assert.equal(bruts[0].compte, true, 'tentative comptée');
+  });
+
+  test('QCM lettre : une lettre hors liste reste fausse', () => {
+    const { input, bouton, resultats } = monterCarte({
+      question: 'Réponse ?', profil_correction: 'exact', reponses_acceptees: ['A', 'B', 'C'],
+    });
+    input.value = 'd';
+    bouton.__click();
+    assert.equal(resultats[0].reussite, false, 'lettre hors liste = faux');
+  });
+
+  test('carte NON-lettre en exact : la casse N\'est PAS modifiée (reste strict)', () => {
+    const { input, bouton, resultats } = monterCarte({
+      question: 'Écris Oui', profil_correction: 'exact', reponses_acceptees: ['Oui'],
+    });
+    input.value = 'oui';
+    bouton.__click();
+    assert.equal(resultats[0].reussite, false, 'mot non-lettre : « oui » ≠ « Oui » (exact strict préservé)');
+  });
+});
