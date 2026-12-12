@@ -440,6 +440,7 @@ describe('?page=carte — rendu réel d\'un paquet FONDA (plus de stub "contenu 
     assert.doesNotMatch(texte, /contenu à venir/);
     // Relecture Codex PR #2 (#10) : le nom du relecteur doit réellement s'afficher
     // (bandeau de correction, après "Valider").
+    tousParClasse(root, 'fonda-reponse-input')[0].value = 'x'; // saisie non vide (garde anti-saisie-vide)
     trouverBoutonParTexte(root, 'Valider').__click();
     await new Promise((r) => setTimeout(r, 0));
     assert.match(texteDe(root), /Éric Duchateau/);
@@ -462,6 +463,7 @@ describe('?page=carte — rendu réel d\'un paquet FONDA (plus de stub "contenu 
       // Relecture Codex PR #2 (#10) : "Carte suivante" n'apparaît qu'APRÈS un
       // résultat (onResultat) — supprimer ce câblage doit faire échouer ce test.
       assert.equal(suivant.style.display, 'none', `"Carte suivante" visible avant Valider (itération ${i})`);
+      tousParClasse(root, 'fonda-reponse-input')[0].value = 'x'; // saisie non vide (garde anti-saisie-vide)
       valider.__click();
       await new Promise((r) => setTimeout(r, 0));
       assert.equal(suivant.style.display, '', `"Carte suivante" toujours masqué après Valider (itération ${i})`);
@@ -856,10 +858,12 @@ describe('réponses non textuelles (relecture Codex PR #2 v2, #4)', () => {
       lots: { [CHEMIN]: lot },
     });
     lot.cartes[1].reponses_acceptees.push({ toString: null });
+    tousParClasse(root, 'fonda-reponse-input')[0].value = 'x'; // saisie non vide (garde anti-saisie-vide)
     trouverBoutonParTexte(root, 'Valider').__click();
     trouverBoutonParTexte(root, 'Carte suivante →').__click();
     const suivant = trouverBoutonParTexte(root, 'Carte suivante →');
     assert.equal(suivant.style.display, 'none');
+    tousParClasse(root, 'fonda-reponse-input')[0].value = 'x'; // saisie non vide (garde anti-saisie-vide)
     assert.doesNotThrow(() => trouverBoutonParTexte(root, 'Valider').__click());
     assert.match(texteDe(root), /Impossible de corriger cette réponse/);
     assert.equal(suivant.style.display, '', '« Carte suivante » doit permettre d\'avancer');

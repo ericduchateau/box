@@ -222,14 +222,34 @@ describe('différentiel sur les composants réels (ancien a418881 vs nouveau + m
     assert.deepEqual(proj(nouveau), proj(ancien), `${JSON.stringify(carte)} ${JSON.stringify(saisies)}`);
   }
 
+  // Correctifs UX 2026-12-12 : le nouveau composant diverge VOLONTAIREMENT de l'ancien sur
+  // (a) une saisie vide (ignorée par la garde anti-saisie-vide) et (b) une lettre d'une
+  // casse différente d'une réponse-lettre acceptée (« a » normalisé vers « A » accepté).
+  // Ces deux cas sont vérifiés par carte-reponse-produite.test.js ; on ne les compare donc
+  // PAS ici (sinon le différentiel attraperait un écart voulu).
+  function divergeVolontairement(carte, s) {
+    if (typeof s !== 'string') return false;
+    if (s.trim() === '') return true;
+    const acc = carte.reponses_acceptees;
+    const lettres = Array.isArray(acc) && acc.length > 0
+      && acc.every((a) => typeof a === 'string' && /^[A-Za-z]$/.test(a.trim()));
+    const t = s.trim();
+    return lettres && /^[A-Za-z]$/.test(t)
+      && acc.some((a) => a.trim().toLowerCase() === t.toLowerCase() && a.trim() !== t);
+  }
+
   test('cartes réelles du dépôt × saisies dérivées × seconde chance on/off', () => {
     let n = 0;
+    let divergents = 0;
     for (const brute of toutesLesCartesDuDepot()) {
       for (const carte of [brute, { ...brute, seconde_chance: !brute.seconde_chance }]) {
-        for (const s of saisiesDeCarte(carte)) { comparer(carte, [s, carte.reponse]); n += 1; }
+        for (const s of saisiesDeCarte(carte)) {
+          if (divergeVolontairement(carte, s)) { divergents += 1; continue; }
+          comparer(carte, [s, carte.reponse]); n += 1;
+        }
       }
     }
-    assert.ok(n > 2000, `${n} parcours comparés`);
+    assert.ok(n + divergents > 2000, `${n} comparés + ${divergents} divergents volontaires`);
   });
 
   test('frontières d\'exception : getter de saisie qui lève (1re et 2e tentative), évaluation qui plante, carte malformée', () => {
