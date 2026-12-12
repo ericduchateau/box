@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cheminée Tetris — Collège Albert Roussel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #b71e1d;
+    --orange: #f3902d;
+    --ink: #1a1a1a;
+    --paper: #f7f4ee;
+    --line: #e6dfd2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 28px 28px 56px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 28px;
+    align-items: stretch;
+  }
+  @media (max-width: 880px) { .wrap { grid-template-columns: 1fr; } }
+
+  header.head {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 4px;
+  }
+  header.head img {
+    height: 56px;
+    width: auto;
+    display: block;
+  }
+  header.head .meta {
+    font-size: 13px;
+    color: #6c6256;
+    line-height: 1.4;
+  }
+  header.head .meta strong {
+    display: block;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .badge {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--red);
+    background: rgba(183,30,29,0.08);
+    padding: 6px 10px;
+    border-radius: 999px;
+  }
+
+  /* Carte cheminée */
+  .stage-card {
+    background: #000;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.18), 0 4px 14px rgba(0,0,0,0.08);
+    aspect-ratio: 4 / 5;
+    min-height: 480px;
+    position: relative;
+  }
+  #chimney-host { position: absolute; inset: 0; }
+
+  /* Carte contrôles */
+  .panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+  }
+  .panel h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #6c6256;
+  }
+
+  /* Affichage % */
+  .progress-display {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .progress-display .num {
+    font-size: 64px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: var(--red);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .progress-display .label {
+    font-size: 14px;
+    color: #6c6256;
+    font-weight: 500;
+  }
+
+  /* Slider custom */
+  .slider-row { display: flex; flex-direction: column; gap: 10px; }
+  input[type="range"].ct-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    background: var(--line);
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"].ct-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px; height: 22px;
+    background: var(--red);
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  input[type="range"].ct-slider::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type="range"].ct-slider::-moz-range-thumb {
+    width: 22px; height: 22px;
+    background: var(--red);
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    cursor: pointer;
+  }
+  .slider-ticks {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: #9b9387;
+    font-variant-numeric: tabular-nums;
+    margin-top: -2px;
+  }
+
+  /* Boutons preset */
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .presets button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fafaf6;
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .presets button:hover { background: #fff; border-color: var(--red); color: var(--red); }
+  .presets button.active {
+    background: var(--red); color: #fff; border-color: var(--red);
+  }
+
+  /* Boutons gros */
+  .actions { display: flex; flex-direction: column; gap: 10px; }
+  .btn {
+    font: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    border: 0;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.15s, background 0.15s;
+    display: flex; align-items: center; justify-content: center;
+    gap: 10px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--orange), #e57a1c);
+    color: #fff;
+    box-shadow: 0 4px 0 #b85f10, 0 8px 16px rgba(243,144,45,0.35);
+  }
+  .btn-primary:hover { box-shadow: 0 5px 0 #b85f10, 0 10px 20px rgba(243,144,45,0.45); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-ghost {
+    background: #fff;
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .btn-ghost:hover { border-color: var(--red); color: var(--red); }
+
+  /* Stats flashcards (déco/contexte) */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--line);
+  }
+  .stat {
+    text-align: center;
+  }
+  .stat .v {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .k {
+    font-size: 11px;
+    color: #6c6256;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-top: 2px;
+  }
+
+  /* API doc inline */
+  .api {
+    grid-column: 1 / -1;
+    margin-top: 18px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 22px 24px;
+  }
+  .api h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #6c6256;
+  }
+  .api code, .api pre {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 13px;
+  }
+  .api pre {
+    background: #faf7f1;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    line-height: 1.55;
+    margin: 0;
+  }
+  .api pre .c { color: #9b9387; }
+  .api pre .k { color: var(--red); font-weight: 600; }
+  .api pre .s { color: var(--orange); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="head">
+    <img src="assets/logo-college-roussel.png" alt="Collège Albert Roussel — Tourcoing" />
+    <div class="meta">
+      <strong>Cheminée Tetris</strong>
+      Animation de progression — flashcards
+    </div>
+    <span class="badge">Démo composant</span>
+  </header>
+
+  <section class="stage-card" data-screen-label="Cheminée animation">
+    <div id="chimney-host"></div>
+  </section>
+
+  <aside class="panel" data-screen-label="Contrôles démo">
+    <div>
+      <h2>Progression de l'élève</h2>
+      <div class="progress-display">
+        <span class="num" id="pct">0</span>
+        <span class="label">/ <span id="total-cards-label">12</span> cartes — <span id="bricks-info">0 carte réussie</span></span>
+      </div>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:10px">Total de cartes du jeu</h2>
+      <div class="presets" id="totals" style="grid-template-columns: repeat(5, 1fr)">
+        <button data-n="6">6</button>
+        <button data-n="10">10</button>
+        <button data-n="12" class="active">12</button>
+        <button data-n="16">16</button>
+        <button data-n="20">20</button>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <input type="range" min="0" max="100" value="0" step="1" class="ct-slider" id="slider" aria-label="Progression" />
+      <div class="slider-ticks">
+        <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+      </div>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:10px">Presets</h2>
+      <div class="presets" id="presets">
+        <button data-v="0">0%</button>
+        <button data-v="25">25%</button>
+        <button data-v="50">50%</button>
+        <button data-v="75">75%</button>
+        <button data-v="100">100%</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="fire-btn">🎆 Lancer le feu d'artifice</button>
+      <button class="btn btn-ghost" id="reset-btn">Réinitialiser à 0%</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="v" id="stat-cards">0</div><div class="k">Cartes</div></div>
+      <div class="stat"><div class="v" id="stat-streak">0</div><div class="k">Série</div></div>
+      <div class="stat"><div class="v" id="stat-xp">0</div><div class="k">XP</div></div>
+    </div>
+  </aside>
+
+  <section class="api">
+    <h3>API</h3>
+<pre><span class="c">// 1. Inclure le script</span>
+&lt;script src=<span class="s">"chimney.js"</span>&gt;&lt;/script&gt;
+
+<span class="c">// 2. Instancier dans un container</span>
+<span class="k">const</span> chimney = <span class="k">new</span> ChimneyTetris(document.getElementById(<span class="s">'host'</span>));
+
+<span class="c">// 3. Mettre à jour : cartes réussies / total cartes du jeu (6..20)</span>
+chimney.<span class="k">updateChimney</span>(5, 12);
+
+<span class="c">// 4. Déclencher le feu d'artifice à 100%</span>
+chimney.<span class="k">launchFireworks</span>();
+
+<span class="c">// Optionnel : nettoyage</span>
+chimney.<span class="k">destroy</span>();</pre>
+  </section>
+</div>
+
+<script src="chimney.js?v=10"></script>
+<script>
+  const host = document.getElementById('chimney-host');
+  const chimney = new ChimneyTetris(host);
+
+  const slider = document.getElementById('slider');
+  const pctEl  = document.getElementById('pct');
+  const bricksInfo = document.getElementById('bricks-info');
+  const fireBtn = document.getElementById('fire-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const presets = document.getElementById('presets');
+
+  const statCards = document.getElementById('stat-cards');
+  const statStreak = document.getElementById('stat-streak');
+  const statXp = document.getElementById('stat-xp');
+
+  const totals = document.getElementById('totals');
+  const totalLabel = document.getElementById('total-cards-label');
+  let totalCards = 12;
+  let lastFireProgress = 0;
+
+  function setProgress(pct, opts = {}) {
+    const v = Math.max(0, Math.min(100, Math.round(pct)));
+    slider.value = v;
+    pctEl.textContent = v;
+    const completed = Math.round((v / 100) * totalCards);
+    bricksInfo.textContent = completed === 0
+      ? '0 carte réussie'
+      : (completed === 1 ? '1 carte réussie' : completed + ' cartes réussies');
+
+    statCards.textContent = completed;
+    statStreak.textContent = Math.max(0, Math.round(v / 8));
+    statXp.textContent = (completed * 24).toLocaleString('fr-FR');
+
+    // nouvelle API : updateChimney(cardsCompleted, totalCards)
+    chimney.updateChimney(completed, totalCards);
+
+    [...presets.children].forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.v) === v);
+    });
+
+    if (v === 100 && lastFireProgress < 100 && !opts.silent) {
+      setTimeout(() => chimney.launchFireworks(), totalCards * 220 + 600);
+    }
+    lastFireProgress = v;
+  }
+
+  totals.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [...totals.children].forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    totalCards = Number(b.dataset.n);
+    totalLabel.textContent = totalCards;
+    // reset à 0 quand on change le total
+    setProgress(0, { silent: true });
+  });
+
+  slider.addEventListener('input', e => setProgress(Number(e.target.value)));
+  presets.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    setProgress(Number(b.dataset.v));
+  });
+  fireBtn.addEventListener('click', () => {
+    if (Number(slider.value) < 100) {
+      setProgress(100);
+    } else {
+      chimney.launchFireworks();
+    }
+  });
+  resetBtn.addEventListener('click', () => setProgress(0));
+
+  // état initial: petite démo douce — monte progressivement au chargement
+  setTimeout(() => {
+    let p = 0;
+    const id = setInterval(() => {
+      p += 12;
+      if (p >= 60) { clearInterval(id); setProgress(60); }
+      else setProgress(p, { silent: true });
+    }, 280);
+  }, 400);
+</script>
+
+</body>
+</html>

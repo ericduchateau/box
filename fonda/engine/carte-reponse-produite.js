@@ -60,6 +60,25 @@ function montrerCarteReponseProduite(container, { moteur, carte, badge, onResult
   let etat = moteur.demarrer(carte);
   const libelleBadge = texteBadge(badge);
 
+  // Saisie-lettre (QCM A/B/C) : quand TOUTES les réponses acceptées de la carte sont des
+  // lettres seules, on soumet la variante acceptée qui correspond à la lettre tapée, casse
+  // comprise — ainsi « a » tapé vaut « A » accepté, même en profil `exact` (sensible à la
+  // casse). Exception ASSUMÉE à la pureté présentationnelle de ce fichier (CDC §4.2) : le
+  // moteur est gelé et garde `exact` strict ; ce correctif d'entrée évite qu'un élève soit
+  // recalé pour une minuscule. Le fond se corrige à la génération (lister les deux casses,
+  // ou profil non-`exact`). Une lettre hors liste reste fausse ; une carte non-lettre est
+  // soumise telle quelle (exact reste strict).
+  const lettresSeules = Array.isArray(carte.reponses_acceptees)
+    && carte.reponses_acceptees.length > 0
+    && carte.reponses_acceptees.every((a) => typeof a === 'string' && /^[A-Za-z]$/.test(a.trim()));
+  function normaliserSaisieLettre(saisie) {
+    if (!lettresSeules) return saisie;
+    const t = saisie.trim();
+    if (!/^[A-Za-z]$/.test(t)) return saisie;
+    const forme = carte.reponses_acceptees.find((a) => a.trim().toLowerCase() === t.toLowerCase());
+    return forme == null ? saisie : forme;
+  }
+
   container.innerHTML = '';
   container.classList.add('fonda-carte-reponse-produite');
 
@@ -159,7 +178,13 @@ function montrerCarteReponseProduite(container, { moteur, carte, badge, onResult
     // n'est jamais tranchée par l'interface — le moteur fournit l'issue « erreur »
     // (moteur.echec), comme pour une exception pendant l'évaluation.
     try {
-      const sortie = moteur.soumettre(avant, input.value);
+      // Lecture de la saisie à la frontière DOM (une exception ici reste tranchée par le
+      // moteur via moteur.echec, cf. catch ci-dessous). Garde « saisie vide » : un Entrée
+      // ou clic à vide — fausse manipulation d'un élève trop pressé — ne soumet RIEN, ne
+      // compte pas, n'émet pas, et garde le focus ; on attend une vraie réponse.
+      const brut = input.value;
+      if (brut.trim() === '') { input.focus(); return; }
+      const sortie = moteur.soumettre(avant, normaliserSaisieLettre(brut));
       r = sortie.resultat;
       if (r.gabarit === 'erreur') rendreErreur(r); else rendreCorrection(r);
       etat = sortie.etat;
