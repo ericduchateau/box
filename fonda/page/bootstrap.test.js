@@ -577,7 +577,7 @@ describe('chargement des dépendances FONDA en conditions navigateur (aucun glob
     'fonda/engine/catalogue.js?v=4',
     'fonda/engine/evenements.js?v=4',
     'fonda/engine/liens.js?v=5',
-    'fonda/engine/carte-reponse-produite.js?v=4',
+    'fonda/engine/carte-reponse-produite.js?v=5',
     'fonda/engine/emission.js?v=1',
   ];
   const MOTEUR = 'fonda/engine/moteur-correction-v1.js';
