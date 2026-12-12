@@ -4,3 +4,6 @@ notice-box.md
 # Secrets locaux : jamais dans ce dépôt PUBLIC (un « git add -A » ne doit pas pouvoir les exposer)
 n8n/secrets*
 *.priv.pem
+
+# Archive de design, ne pas committer
+docs/box-fonda-design.zip
