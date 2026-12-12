@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "last_updated": "2026-12-08",
+  "last_updated": "2027-02-16",
   "annee_scolaire": "2026-2027",
   "zone": "B",
   "source_vacances": "data.education.gouv.fr, jeu « fr-en-calendrier-scolaire » (Lille, zone B, 2026-2027), consulté le 2026-10-27",
@@ -275,6 +275,230 @@
             "source": "priorite_initiale"
           },
           "statut": "planifie"
+        }
+      ]
+    },
+    {
+      "iso_week": 1,
+      "du": "2027-01-04",
+      "au": "2027-01-08",
+      "periode_id": "P3",
+      "entrees": [
+        {
+          "notion_id": "fr.comprendre-consigne",
+          "matiere": "français",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "rouge",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_comprendre-consigne_nI_02"
+        },
+        {
+          "notion_id": "maths.proportionnalite",
+          "matiere": "maths",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "ambre",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_proportionnalite_nI_02"
+        }
+      ]
+    },
+    {
+      "iso_week": 2,
+      "du": "2027-01-11",
+      "au": "2027-01-15",
+      "periode_id": "P3",
+      "entrees": [
+        {
+          "notion_id": "fr.inference-implicite",
+          "matiere": "français",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "rouge",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_inference-implicite_nI_02"
+        },
+        {
+          "notion_id": "maths.nombres-fractions-relatifs",
+          "matiere": "maths",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "ambre",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_nombres-fractions-relatifs_nI_03"
+        }
+      ]
+    },
+    {
+      "iso_week": 3,
+      "du": "2027-01-18",
+      "au": "2027-01-22",
+      "periode_id": "P3",
+      "entrees": [
+        {
+          "notion_id": "fr.phrase-orthographe",
+          "matiere": "français",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "ambre",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_phrase-orthographe_nI_01"
+        },
+        {
+          "notion_id": "maths.resolution-problemes",
+          "matiere": "maths",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "rouge",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_resolution-problemes_nI_02"
+        }
+      ]
+    },
+    {
+      "iso_week": 4,
+      "du": "2027-01-25",
+      "au": "2027-01-29",
+      "periode_id": "P3",
+      "entrees": [
+        {
+          "notion_id": "fr.sens-mot-inconnu",
+          "matiere": "français",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "ambre",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_sens-mot-inconnu_nI_02"
+        },
+        {
+          "notion_id": "maths.grandeurs-mesures",
+          "matiere": "maths",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "rouge",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_grandeurs-mesures_nI_02"
+        }
+      ]
+    },
+    {
+      "iso_week": 5,
+      "du": "2027-02-01",
+      "au": "2027-02-05",
+      "periode_id": "P3",
+      "entrees": [
+        {
+          "notion_id": "fr.comprendre-consigne",
+          "matiere": "français",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "rouge",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_comprendre-consigne_nI_02"
+        },
+        {
+          "notion_id": "maths.proportionnalite",
+          "matiere": "maths",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "ambre",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_proportionnalite_nI_02"
+        }
+      ]
+    },
+    {
+      "iso_week": 6,
+      "du": "2027-02-08",
+      "au": "2027-02-12",
+      "periode_id": "P3",
+      "entrees": [
+        {
+          "notion_id": "fr.inference-implicite",
+          "matiere": "français",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "rouge",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_inference-implicite_nI_02"
+        },
+        {
+          "notion_id": "maths.nombres-fractions-relatifs",
+          "matiere": "maths",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "ambre",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_nombres-fractions-relatifs_nI_03"
+        }
+      ]
+    },
+    {
+      "iso_week": 7,
+      "du": "2027-02-15",
+      "au": "2027-02-19",
+      "periode_id": "P3",
+      "entrees": [
+        {
+          "notion_id": "fr.phrase-orthographe",
+          "matiere": "français",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "ambre",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_phrase-orthographe_nI_01"
+        },
+        {
+          "notion_id": "maths.resolution-problemes",
+          "matiere": "maths",
+          "palier": "nI",
+          "bande": "c4-milieu",
+          "difficulte": {
+            "valeur": "rouge",
+            "source": "priorite_initiale"
+          },
+          "statut": "publie",
+          "set_id": "set_fonda_resolution-problemes_nI_02"
         }
       ]
     }
