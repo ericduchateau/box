@@ -1,0 +1,105 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_phrase-orthographe_nF_01",
+  "notion_id": "fr.phrase-orthographe",
+  "palier": "nF",
+  "matiere": "Français",
+  "notion": "Maîtriser la phrase et l'orthographe grammaticale",
+  "niveau": "Fondamentaux — Final (abouti)",
+  "revue_carte_par_carte": false,
+  "nb_cartes": 6,
+  "date_creation": "2026-12-08",
+  "cartes": [
+    {
+      "item_id": "it01",
+      "numero": 1,
+      "question": "Complète : « Les photographies que le photographe nous a envoyées après le mariage (ravir) toute la famille. » Accorde le verbe.",
+      "reponse": "ravissent",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "ravissent"
+      ],
+      "contexte": "photos-mariage-sujet-eloigne-relative",
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "Complète : « Les pommes que le fermier avait (cueillir) la veille ont été vendues au marché dès l'aube. » Accorde le participe passé.",
+      "reponse": "cueillies",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "cueillies"
+      ],
+      "contexte": "pommes-fermier-participe-passe-cod-antepose",
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Complète : « Le vent et la pluie, qui n'avaient pas cessé depuis l'aube, rendaient la route (glissant). » Accorde l'adjectif.",
+      "reponse": "glissante",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "glissante"
+      ],
+      "contexte": "vent-pluie-route-adjectif-attribut-cod",
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it04",
+      "numero": 4,
+      "question": "Choisis la bonne forme : « Les musiciens ont décidé de confier (leur/leurs) nouvel album à un jeune producteur. »",
+      "reponse": "leur",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "leur"
+      ],
+      "contexte": "musiciens-album-leur-determinant",
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it05",
+      "numero": 5,
+      "question": "Complète : « ___ que soient les décisions prises par la direction, l'équipe s'adaptera. »",
+      "reponse": "Quelles",
+      "difficulte": "difficile",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "Quelles",
+        "quelles"
+      ],
+      "contexte": "decisions-direction-quelle-que-accord",
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "notion_id": "fr.phrase-orthographe"
+    },
+    {
+      "item_id": "it06",
+      "numero": 6,
+      "question": "Complète : « Au fond du jardin (pousser) des tomates bien mûres et un pied de basilic odorant. » Accorde le verbe.",
+      "reponse": "poussent",
+      "difficulte": "moyen",
+      "palier": "nF",
+      "profil_correction": "orthographe",
+      "reponses_acceptees": [
+        "poussent"
+      ],
+      "contexte": "jardin-legumes-sujet-inverse-compose",
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "notion_id": "fr.phrase-orthographe"
+    }
+  ]
+}

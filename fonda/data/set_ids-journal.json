@@ -192,6 +192,156 @@
       "transition": "publie",
       "le": "2026-10-28T21:09:02.712Z",
       "ref": "2026-10-28-506583495ec4:publie"
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nI_02",
+      "transition": "reserve",
+      "le": "2026-11-01",
+      "ref": "2026-11-01-cb1883e894a2"
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nI_02",
+      "transition": "publie",
+      "le": "2026-11-01T21:38:55.054Z",
+      "ref": "2026-11-01-cb1883e894a2:publie"
+    },
+    {
+      "set_id": "set_fonda_resolution-problemes_nI_02",
+      "transition": "reserve",
+      "le": "2026-11-02",
+      "ref": "2026-11-02-38adceb1fc73"
+    },
+    {
+      "set_id": "set_fonda_resolution-problemes_nI_02",
+      "transition": "publie",
+      "le": "2026-11-02T07:37:18.413Z",
+      "ref": "2026-11-02-38adceb1fc73:publie"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nI_01",
+      "transition": "reserve",
+      "le": "2026-11-02",
+      "ref": "2026-11-02-862136d4d88c"
+    },
+    {
+      "set_id": "set_fonda_lexique_nI_02",
+      "transition": "reserve",
+      "le": "2026-11-02",
+      "ref": "2026-11-02-25297c045adf"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nI_01",
+      "transition": "publie",
+      "le": "2026-11-02T09:47:07.558Z",
+      "ref": "2026-11-02-862136d4d88c:publie"
+    },
+    {
+      "set_id": "set_fonda_lexique_nI_02",
+      "transition": "publie",
+      "le": "2026-11-02T09:53:30.001Z",
+      "ref": "2026-11-02-25297c045adf:publie"
+    },
+    {
+      "set_id": "set_fonda_inference-implicite_nI_02",
+      "transition": "reserve",
+      "le": "2026-11-02",
+      "ref": "2026-11-02-54b548b299e5"
+    },
+    {
+      "set_id": "set_fonda_sens-mot-inconnu_nI_02",
+      "transition": "reserve",
+      "le": "2026-11-02",
+      "ref": "2026-11-02-0aead17bf0ac"
+    },
+    {
+      "set_id": "set_fonda_inference-implicite_nI_02",
+      "transition": "publie",
+      "le": "2026-11-02T12:57:18.574Z",
+      "ref": "2026-11-02-54b548b299e5:publie"
+    },
+    {
+      "set_id": "set_fonda_sens-mot-inconnu_nI_02",
+      "transition": "publie",
+      "le": "2026-11-02T13:09:55.474Z",
+      "ref": "2026-11-02-0aead17bf0ac:publie"
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nI_89",
+      "transition": "reserve",
+      "le": "2026-11-22",
+      "ref": "2026-11-22-199bc7e52938"
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nI_89",
+      "transition": "abandonne",
+      "le": "2026-11-24",
+      "ref": "2026-11-22-199bc7e52938:abandonne"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-b98a3f89acc6"
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-e4ad849c5de2"
+    },
+    {
+      "set_id": "set_fonda_nombres-fractions-relatifs_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-999cb9027168"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-601bfcaca704"
+    },
+    {
+      "set_id": "set_fonda_sens-mot-inconnu_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-1118463a4a1a"
+    },
+    {
+      "set_id": "set_fonda_lexique_nF_02",
+      "transition": "reserve",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-dd87479b39f7"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_01",
+      "transition": "abandonne",
+      "le": "2026-12-08",
+      "ref": "2026-12-08-b98a3f89acc6:abandonne"
+    },
+    {
+      "set_id": "set_fonda_phrase-orthographe_nF_02",
+      "transition": "publie",
+      "le": "2026-12-08T10:10:20.957Z",
+      "ref": "2026-12-08-601bfcaca704:publie"
+    },
+    {
+      "set_id": "set_fonda_lexique_nF_02",
+      "transition": "publie",
+      "le": "2026-12-08T17:03:51.178Z",
+      "ref": "2026-12-08-dd87479b39f7:publie"
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nF_02",
+      "transition": "publie",
+      "le": "2026-12-08T17:28:17.360Z",
+      "ref": "2026-12-08-e4ad849c5de2:publie"
+    },
+    {
+      "set_id": "set_fonda_nombres-fractions-relatifs_nF_02",
+      "transition": "publie",
+      "le": "2026-12-08T18:05:51.277Z",
+      "ref": "2026-12-08-999cb9027168:publie"
     }
   ]
 }

@@ -84,9 +84,9 @@
       "typeVersion": 2,
       "position": [480, 0],
       "parameters": {
-        "jsCode": "const body = $('Webhook POST').first().json.body || {};\n\n// Liste blanche stricte du schema PRD §3.2 - EXACTEMENT ces 11 champs, rien d'autre.\n// Un champ supplementaire (uuid, ip, nom, device...) est un rejet, pas un avertissement.\nconst CHAMPS_AUTORISES = ['ts', 'grp', 'defi_id', 'notion_id', 'palier', 'set_id', 'item_id', 'result', 'ctx', 'rang_local', 'dt_jours'];\nconst erreurs = [];\n\nconst champsEtrangers = Object.keys(body).filter((k) => !CHAMPS_AUTORISES.includes(k));\nif (champsEtrangers.length > 0) erreurs.push('champ(s) hors schema : ' + champsEtrangers.length + ' champ(s)');\n\nfunction estChaineNonVide(v) { return typeof v === 'string' && v.length > 0; }\n\nif (!estChaineNonVide(body.ts) || Number.isNaN(Date.parse(body.ts))) erreurs.push('ts invalide');\nif (!estChaineNonVide(body.grp)) erreurs.push('grp invalide');\nif (!estChaineNonVide(body.defi_id)) erreurs.push('defi_id invalide');\nif (!estChaineNonVide(body.notion_id)) erreurs.push('notion_id invalide');\nif (body.palier !== 'nI' && body.palier !== 'nF') erreurs.push('palier invalide');\nif (!estChaineNonVide(body.set_id)) erreurs.push('set_id invalide');\nif (!estChaineNonVide(body.item_id)) erreurs.push('item_id invalide');\nif (body.result !== 0 && body.result !== 1) erreurs.push('result invalide');\nif (!['df', 'maison', 'classe'].includes(body.ctx)) erreurs.push('ctx invalide');\nif (!Number.isInteger(body.rang_local) || body.rang_local < 1) erreurs.push('rang_local invalide');\nif (body.dt_jours !== null && !(typeof body.dt_jours === 'number' && body.dt_jours >= 0)) erreurs.push('dt_jours invalide');\n\n// Controle de FORME, au-dela des noms de champs et des types basiques (defense en\n// profondeur contre un appel direct au webhook qui contournerait entierement\n// fonda/engine/evenements.js cote navigateur - releve par une critique Codex sur ce\n// ticket). Miroir de fonda/engine/evenements.js::formeEvenementPlausible : meme regles,\n// dupliquees ici car ce Code node ne peut pas require() le depot.\nconst PATTERN_DEFI_ID = /^defi_(\\d{4})-w(\\d{1,2})_([0-9]{3})_([a-z0-9-]+)$/;\nconst PATTERN_NOTION_ID = /^(fr|maths)\\.[a-z0-9-]+$/;\nconst PATTERN_ID_TECHNIQUE = /^[A-Za-z0-9._-]{1,64}$/;\nconst PATTERN_GRP = /^[0-9]{3}$/;\n\nif (estChaineNonVide(body.grp) && !PATTERN_GRP.test(body.grp)) erreurs.push('grp : forme inattendue');\nconst matchDefi = estChaineNonVide(body.defi_id) ? body.defi_id.match(PATTERN_DEFI_ID) : null;\nif (!matchDefi) erreurs.push('defi_id : forme inattendue');\nelse if (matchDefi[3] !== body.grp) erreurs.push('grp incoherent avec defi_id');\nif (estChaineNonVide(body.notion_id) && !PATTERN_NOTION_ID.test(body.notion_id)) erreurs.push('notion_id : forme inattendue');\nif (estChaineNonVide(body.set_id) && !PATTERN_ID_TECHNIQUE.test(body.set_id)) erreurs.push('set_id : forme inattendue (texte libre ?)');\nif (estChaineNonVide(body.item_id) && !PATTERN_ID_TECHNIQUE.test(body.item_id)) erreurs.push('item_id : forme inattendue (texte libre ?)');\nif (estChaineNonVide(body.ts)) {\n  const d = new Date(body.ts);\n  if (!Number.isNaN(d.getTime()) && (d.getUTCMinutes() !== 0 || d.getUTCSeconds() !== 0 || d.getUTCMilliseconds() !== 0)) {\n    erreurs.push('ts non tronque a l\\'heure (anti-reidentification)');\n  }\n}\n\n// Jamais un spread de body : les champs sont repris un par un, pour que meme un corps\n// deja filtre cote navigateur (T5, livrable A) ne puisse pas faire passer un champ\n// etranger ici par accident (defense en profondeur, G3).\nreturn [{\n  json: {\n    valide: erreurs.length === 0,\n    erreurs: erreurs,\n    ts: body.ts,\n    grp: body.grp,\n    defi_id: body.defi_id,\n    notion_id: body.notion_id,\n    palier: body.palier,\n    set_id: body.set_id,\n    item_id: body.item_id,\n    result: body.result,\n    ctx: body.ctx,\n    rang_local: body.rang_local,\n    dt_jours: body.dt_jours\n  }\n}];"
+        "jsCode": "const body = $('Webhook POST').first().json.body || {};\n\n// Liste blanche stricte du schema PRD §3.2 - EXACTEMENT ces 11 champs, rien d'autre.\n// niveau remplace grp (docs/SPEC-moteur-a.md §6) : 6e | 5e | 4e | 3e, jamais une classe.\n// Un champ supplementaire (uuid, ip, nom, device...) est un rejet, pas un avertissement.\nconst CHAMPS_AUTORISES = ['ts', 'niveau', 'defi_id', 'notion_id', 'palier', 'set_id', 'item_id', 'result', 'ctx', 'rang_local', 'dt_jours'];\nconst erreurs = [];\n\nconst champsEtrangers = Object.keys(body).filter((k) => !CHAMPS_AUTORISES.includes(k));\nif (champsEtrangers.length > 0) erreurs.push('champ(s) hors schema : ' + champsEtrangers.length + ' champ(s)');\n\nfunction estChaineNonVide(v) { return typeof v === 'string' && v.length > 0; }\n\nif (!estChaineNonVide(body.ts) || Number.isNaN(Date.parse(body.ts))) erreurs.push('ts invalide');\nif (!['6e', '5e', '4e', '3e'].includes(body.niveau)) erreurs.push('niveau invalide');\nif (!estChaineNonVide(body.defi_id)) erreurs.push('defi_id invalide');\nif (!estChaineNonVide(body.notion_id)) erreurs.push('notion_id invalide');\nif (body.palier !== 'nI' && body.palier !== 'nF') erreurs.push('palier invalide');\nif (!estChaineNonVide(body.set_id)) erreurs.push('set_id invalide');\nif (!estChaineNonVide(body.item_id)) erreurs.push('item_id invalide');\nif (body.result !== 0 && body.result !== 1) erreurs.push('result invalide');\nif (!['df', 'maison', 'classe'].includes(body.ctx)) erreurs.push('ctx invalide');\nif (!Number.isInteger(body.rang_local) || body.rang_local < 1) erreurs.push('rang_local invalide');\nif (body.dt_jours !== null && !(typeof body.dt_jours === 'number' && body.dt_jours >= 0)) erreurs.push('dt_jours invalide');\n\n// Controle de FORME, au-dela des noms de champs et des types basiques (defense en\n// profondeur contre un appel direct au webhook qui contournerait entierement\n// fonda/engine/evenements.js cote navigateur - releve par une critique Codex sur ce\n// ticket). Miroir de fonda/engine/evenements.js::formeEvenementPlausible : meme regles,\n// dupliquees ici car ce Code node ne peut pas require() le depot.\n// Grammaire cible (SPEC-moteur-a §6) : defi_{annee}-w{semaine}_{niveau}_{slug}_{palier}.\nconst PATTERN_DEFI_ID = /^defi_(\\d{4})-w(\\d{1,2})_(6e|5e|4e|3e)_([a-z0-9-]+)_(nI|nF)$/;\nconst PATTERN_NOTION_ID = /^(fr|maths)\\.[a-z0-9-]+$/;\nconst PATTERN_ID_TECHNIQUE = /^[A-Za-z0-9._-]{1,64}$/;\n// Semaines ISO de l'annee (52 ou 53) : une semaine inexistante rend le defi_id invalide.\nfunction semainesIsoDansAnnee(a) {\n  const j = new Date(Date.UTC(a, 0, 1)).getUTCDay();\n  const bissextile = (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0;\n  return j === 4 || (bissextile && j === 3) ? 53 : 52;\n}\n\nconst matchDefi = estChaineNonVide(body.defi_id) ? body.defi_id.match(PATTERN_DEFI_ID) : null;\nconst semaineDefi = matchDefi ? Number(matchDefi[2]) : 0;\nif (!matchDefi || semaineDefi < 1 || semaineDefi > semainesIsoDansAnnee(Number(matchDefi[1]))) erreurs.push('defi_id : forme inattendue');\n// Slug et palier du defi_id coherents avec notion_id et palier. Le niveau du defi_id\n// n'est JAMAIS compare a body.niveau (decision 1b = B : le desaccord n'invalide pas).\nelse if (!estChaineNonVide(body.notion_id) || matchDefi[4] !== body.notion_id.slice(body.notion_id.indexOf('.') + 1) || matchDefi[5] !== body.palier) erreurs.push('defi_id incoherent avec notion_id/palier');\nif (estChaineNonVide(body.notion_id) && !PATTERN_NOTION_ID.test(body.notion_id)) erreurs.push('notion_id : forme inattendue');\nif (estChaineNonVide(body.set_id) && !PATTERN_ID_TECHNIQUE.test(body.set_id)) erreurs.push('set_id : forme inattendue (texte libre ?)');\nif (estChaineNonVide(body.item_id) && !PATTERN_ID_TECHNIQUE.test(body.item_id)) erreurs.push('item_id : forme inattendue (texte libre ?)');\nif (estChaineNonVide(body.ts)) {\n  const d = new Date(body.ts);\n  if (!Number.isNaN(d.getTime()) && (d.getUTCMinutes() !== 0 || d.getUTCSeconds() !== 0 || d.getUTCMilliseconds() !== 0)) {\n    erreurs.push('ts non tronque a l\\'heure (anti-reidentification)');\n  }\n}\n\n// Jamais un spread de body : les champs sont repris un par un, pour que meme un corps\n// deja filtre cote navigateur (T5, livrable A) ne puisse pas faire passer un champ\n// etranger ici par accident (defense en profondeur, G3).\nreturn [{\n  json: {\n    valide: erreurs.length === 0,\n    erreurs: erreurs,\n    ts: body.ts,\n    niveau: body.niveau,\n    defi_id: body.defi_id,\n    notion_id: body.notion_id,\n    palier: body.palier,\n    set_id: body.set_id,\n    item_id: body.item_id,\n    result: body.result,\n    ctx: body.ctx,\n    rang_local: body.rang_local,\n    dt_jours: body.dt_jours\n  }\n}];"
       },
-      "notes": "Ne lit/n'ecrit JAMAIS l'IP de l'appelant ($request.headers ou equivalent) : seul body est utilise. Les erreurs retournees sont des noms de champs generiques, jamais les valeurs recues. Controle de forme (pas seulement les noms de champs) ajoute suite critique Codex : grp/defi_id/notion_id/set_id/item_id/ts verifies, pas seulement presents."
+      "notes": "Ne lit/n'ecrit JAMAIS l'IP de l'appelant ($request.headers ou equivalent) : seul body est utilise. Les erreurs retournees sont des noms de champs generiques, jamais les valeurs recues. Controle de forme (pas seulement les noms de champs) ajoute suite critique Codex : niveau/defi_id/notion_id/set_id/item_id/ts verifies, pas seulement presents ; defi_id coherent en slug/palier, jamais en niveau (SPEC-moteur-a §6, 1b = B)."
     },
     {
       "id": "if_valide",
@@ -132,6 +132,7 @@
       "typeVersion": 4.5,
       "position": [960, -100],
       "parameters": {
+        "authentication": "serviceAccount",
         "operation": "append",
         "documentId": {
           "__rl": true,
@@ -147,7 +148,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "ts": "={{ $json.ts }}",
-            "grp": "={{ $json.grp }}",
+            "niveau": "={{ $json.niveau }}",
             "defi_id": "={{ $json.defi_id }}",
             "notion_id": "={{ $json.notion_id }}",
             "palier": "={{ $json.palier }}",
@@ -158,17 +159,34 @@
             "rang_local": "={{ $json.rang_local }}",
             "dt_jours": "={{ $json.dt_jours }}",
             "recu_serveur_ts": "={{ $now.toISO() }}"
-          }
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "ts", "displayName": "ts", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "niveau", "displayName": "niveau", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "defi_id", "displayName": "defi_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "notion_id", "displayName": "notion_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "palier", "displayName": "palier", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "set_id", "displayName": "set_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "item_id", "displayName": "item_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "result", "displayName": "result", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "ctx", "displayName": "ctx", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "rang_local", "displayName": "rang_local", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "dt_jours", "displayName": "dt_jours", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "recu_serveur_ts", "displayName": "recu_serveur_ts", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
         "options": {}
       },
       "credentials": {
-        "googleSheetsOAuth2Api": {
+        "googleApi": {
           "id": "",
           "name": ""
         }
       },
-      "notes": "CONFIGURER : attacher un credential Google Sheets OAuth2 (peut reutiliser la connexion du meme compte Google que les autres workflows BOX, via une nouvelle credential de type 'Google Sheets'). 12 colonnes exactement : les 11 du schema PRD §3.2 + 'recu_serveur_ts' (horodatage de reception serveur, explicitement autorise par le ticket). JAMAIS de colonne IP/adresse/appareil."
+      "notes": "CONFIGURER : attacher un credential 'Google Service Account API' - Service Account (compte de service partage sur le Sheet en Editeur ; cle uniquement dans n8n, jamais dans le depot). 12 colonnes exactement, declarees dans columns.schema (sans ce schema, le node v4.5 echoue : 'Could not get parameter') : les 11 du schema PRD §3.2 + 'recu_serveur_ts' (horodatage de reception serveur, explicitement autorise par le ticket). JAMAIS de colonne IP/adresse/appareil."
     },
     {
       "id": "resp_ok",
@@ -205,7 +223,9 @@
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
   },
   "staticData": null,
   "pinData": {}

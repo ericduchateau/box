@@ -10,7 +10,6 @@
 const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 
-const CLASSES = require('../data/classes.json');
 const REFERENTIEL = require('../data/referentiel.json');
 const CATALOGUE = require('../data/catalogue-fonda.json');
 // Lot HISTORIQUE épinglé (6 cartes, relu par Éric) : toujours ouvert par ?set=, jamais par
@@ -94,7 +93,9 @@ function creerDocumentFactice({ echecs = new Set(), journalScripts = [], remplac
           const sri = 'sha256-' + cryptoTest.createHash('sha256').update(code).digest('base64');
           if (el.integrity !== sri || el.crossOrigin !== 'anonymous') { if (typeof el.onerror === 'function') el.onerror(new Error('SRI')); return; }
         }
-        vm.runInNewContext(code, { self: global.window, window: global.window, document: global.document, console, crypto: globalThis.crypto, TextEncoder });
+        // Date de l'hôte : dans un navigateur, bootstrap.js et les modules partagent UN realm
+        // (soumettreTentative teste `maintenant() instanceof Date` sur la date de bootstrap.js).
+        vm.runInNewContext(code, { self: global.window, window: global.window, document: global.document, console, crypto: globalThis.crypto, TextEncoder, Date });
         if (typeof el.onload === 'function') el.onload();
       }, 0);
     }
@@ -119,7 +120,8 @@ const MOTEURS = require('../engine/moteurs.json');
 function creerFetchFactice({ calendrier = CALENDRIER, lots = {}, catalogue = CATALOGUE, moteurs = MOTEURS } = {}) {
   return async (chemin) => {
     if (chemin === 'fonda/engine/moteurs.json') return { ok: true, json: async () => JSON.parse(JSON.stringify(moteurs)) };
-    if (chemin.includes('classes.json')) return { ok: true, json: async () => CLASSES };
+    // classes.json n'est plus lu (SPEC-moteur-a §6 : plus de roster) : le servir ferait
+    // passer un fetch résiduel inaperçu ; il tombe donc dans l'échec générique ci-dessous.
     if (chemin.includes('referentiel.json')) {
       return global.__referentielEnPanne ? { ok: false } : { ok: true, json: async () => REFERENTIEL };
     }
@@ -138,7 +140,11 @@ function creerFetchFactice({ calendrier = CALENDRIER, lots = {}, catalogue = CAT
   };
 }
 
-async function demarrerBootstrap({ search, calendrier, lots, catalogue, journalFetch, journalOptions, echecs, journalScripts, remplacements }) {
+// `config` : window.BOX_CONFIG (absent par défaut : mode dégradé de l'émission).
+// `reponseWebhook` : réponse du fetch factice À L'URL du webhook de collecte —
+// true (2xx), false (404), 'rejet' (erreur réseau), 'jamais' (ne répond jamais), ou une
+// fonction (chemin, options) -> Promise (réponse pilotée par le test).
+async function demarrerBootstrap({ search, calendrier, lots, catalogue, journalFetch, journalOptions, echecs, journalScripts, remplacements, config, reponseWebhook = false }) {
   const doc = creerDocumentFactice({ echecs, journalScripts, remplacements });
   // document.body.appendChild('fondaRoot' div) -> on l'intercepte pour pouvoir le relire
   const originalAppendChild = doc.body.appendChild.bind(doc.body);
@@ -146,10 +152,17 @@ async function demarrerBootstrap({ search, calendrier, lots, catalogue, journalF
 
   global.document = doc;
   global.window = { location: { search, origin: 'https://ericduchateau.github.io', pathname: '/box/index.html' } };
+  if (config !== undefined) global.window.BOX_CONFIG = config;
   const fetchFactice = creerFetchFactice({ calendrier, lots, ...(catalogue !== undefined ? { catalogue } : {}) });
   global.fetch = (chemin, options) => {
     if (journalFetch) journalFetch.push(chemin);
     if (journalOptions) journalOptions.push([chemin, options]);
+    if (config && chemin === config.WEBHOOK_FONDA_EVENTS) {
+      if (typeof reponseWebhook === 'function') return reponseWebhook(chemin, options);
+      if (reponseWebhook === 'jamais') return new Promise(() => {});
+      if (reponseWebhook === 'rejet') return Promise.reject(new Error('réseau'));
+      return Promise.resolve({ ok: reponseWebhook === true, status: reponseWebhook === true ? 200 : 404 });
+    }
     return fetchFactice(chemin);
   };
 
@@ -165,10 +178,12 @@ async function demarrerBootstrap({ search, calendrier, lots, catalogue, journalF
 
 describe('defi introuvable (expiré / faute de frappe / semaine non programmée) -> entraînement, jamais d\'exception, jamais de page blanche', () => {
   const casDefiIntrouvable = [
-    { libelle: 'faute de frappe dans le slug', defi: 'defi_2026-w41_601_resolution-problmes' },
-    { libelle: 'semaine non programmée (absente du calendrier)', defi: 'defi_2026-w52_601_resolution-problemes' },
-    { libelle: 'semaine passée, jamais programmée pour ce niveau/notion', defi: 'defi_2024-w01_601_resolution-problemes' },
-    { libelle: 'grp syntaxiquement correct mais hors roster', defi: 'defi_2026-w41_609_resolution-problemes' },
+    { libelle: 'faute de frappe dans le slug', defi: 'defi_2026-w41_6e_resolution-problmes_nI' },
+    { libelle: 'semaine non programmée (absente du calendrier)', defi: 'defi_2026-w52_6e_resolution-problemes_nI' },
+    { libelle: 'semaine passée, jamais programmée pour ce niveau/notion', defi: 'defi_2024-w01_6e_resolution-problemes_nI' },
+    { libelle: 'même semaine, autre année (année validée à la résolution)', defi: 'defi_2027-w41_6e_resolution-problemes_nI' },
+    { libelle: 'palier sans entrée programmée', defi: 'defi_2026-w41_6e_resolution-problemes_nF' },
+    { libelle: 'ancien format par classe (bascule propre, plus résolu)', defi: 'defi_2026-w41_601_resolution-problemes' },
     { libelle: 'defi_id complètement malformé', defi: 'pas-un-defi-id' },
     { libelle: 'defi absent (paramètre manquant)', defi: undefined },
   ];
@@ -185,7 +200,7 @@ describe('defi introuvable (expiré / faute de frappe / semaine non programmée)
 
   test('calendrier totalement vide (état réel actuel, avant Moteur A) -> entraînement, pas de page blanche', async () => {
     const calendrierVide = { version: 1, last_updated: '', semaines: [] };
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: calendrierVide });
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: calendrierVide });
     const texte = (root.textContent || root.children.map((c) => c.textContent).join('')).trim();
     assert.ok(texte.length > 0);
   });
@@ -193,22 +208,25 @@ describe('defi introuvable (expiré / faute de frappe / semaine non programmée)
   test('aucune écriture localStorage n\'est tentée pour un défi introuvable (pas d\'émission T3)', async () => {
     let ecritures = 0;
     global.localStorage = { getItem: () => null, setItem: () => { ecritures += 1; } };
-    await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w52_601_resolution-problemes', calendrier: CALENDRIER });
+    await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w52_6e_resolution-problemes_nI', calendrier: CALENDRIER });
     assert.equal(ecritures, 0);
     delete global.localStorage;
   });
 });
 
 describe('defi résolu avec succès -> le lot programmé (set_id du calendrier) est rendu', () => {
-  test('un lien valide rend le lot dont le set_id vient du calendrier, avec la classe résolue', async () => {
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: CALENDRIER });
-    assert.match(texteDe(root), /classe 601/);
+  test('un lien valide rend le lot dont le set_id vient du calendrier, avec le niveau lu dans le defi_id', async () => {
+    const journal = [];
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER, journalFetch: journal });
+    assert.match(texteDe(root), /— niveau 6e/);
+    assert.doesNotMatch(texteDe(root), /classe/);
+    assert.equal(journal.some((c) => c.includes('classes.json')), false, 'classes.json n\'est plus chargé');
     assert.match(texteDe(root), /Carte 1 \/ 6/);
   });
 
   test('set_id programmé mais absent du catalogue publié -> « pas disponible », rien rendu', async () => {
     const cal = { ...CALENDRIER, semaines: [{ ...SEMAINE_41, entrees: [{ ...SEMAINE_41.entrees[0], set_id: 'set_fonda_resolution-problemes_nI_92' }] }] };
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: cal });
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: cal });
     assert.match(texteDe(root), /pas disponible/);
     assert.doesNotMatch(texteDe(root), /Carte 1/);
   });
@@ -466,9 +484,37 @@ describe('G4 — seuls les lots du catalogue publié, intacts et attestés, sont
     assert.equal(lotEstPubliable(null), false);
   });
 
+  // Notion réelle du référentiel mais SANS lot publié, garanti par construction :
+  // catalogue contrôlé = catalogue réel privé de tout lot de cette notion. Le test ne
+  // dépend donc plus de l'état réel du catalogue (fr.lexique a fini par être publié).
+  const NOTION_NON_PUBLIEE = 'fr.lexique';
+  const SET_CALIBRATION_NON_PUBLIE = 'set_fonda_lexique_nI_01';
+  const CATALOGUE_SANS_NOTION = { ...CATALOGUE, lots: CATALOGUE.lots.filter((e) => e.notion_id !== NOTION_NON_PUBLIEE) };
+
+  test('fixture : notion réelle, absente du catalogue contrôlé, qui sert encore un lot publié', async () => {
+    assert.ok(REFERENTIEL.notions.some((n) => n.id === NOTION_NON_PUBLIEE));
+    assert.ok(!CATALOGUE_SANS_NOTION.lots.some((e) => e.notion_id === NOTION_NON_PUBLIEE || e.set_id === SET_CALIBRATION_NON_PUBLIE));
+    assert.ok(CATALOGUE_SANS_NOTION.lots.some((e) => e.set_id === SET_CONSIGNE_NI));
+    // Témoin : le catalogue contrôlé reste conforme, un refus ci-dessous vient donc de G4.
+    const root = await demarrerBootstrap({ search: LIEN_CONSIGNE_NI, catalogue: CATALOGUE_SANS_NOTION });
+    assert.match(texteDe(root), /Carte 1/);
+  });
+
+  const refusNonPublie = [
+    ['lot NON publié (notion réelle), ancien lien', `?fonda=1&page=carte&notion=${NOTION_NON_PUBLIEE}&palier=nI`],
+    ['set_id de calibration non publié', `?fonda=1&page=carte&set=${SET_CALIBRATION_NON_PUBLIE}`],
+  ];
+  for (const [libelle, search] of refusNonPublie) {
+    test(`${libelle} : refusé, AUCUN fetch de lot, message visible`, async () => {
+      const journal = [];
+      const root = await demarrerBootstrap({ search, catalogue: CATALOGUE_SANS_NOTION, journalFetch: journal });
+      assert.deepEqual(journal, ['fonda/data/catalogue-fonda.json']);
+      assert.match(texteDe(root), /pas disponible/);
+      assert.doesNotMatch(texteDe(root), /Carte 1/);
+    });
+  }
+
   const refus = [
-    ['lot NON relu (fr.lexique), ancien lien', '?fonda=1&page=carte&notion=fr.lexique&palier=nI'],
-    ['set_id de calibration non publié', '?fonda=1&page=carte&set=set_fonda_lexique_nI_01'],
     ['palier hostile (traversée)', '?fonda=1&page=carte&notion=x&palier=' + encodeURIComponent('nI/../../referentiel.json#')],
     ['set hostile (traversée)', '?fonda=1&page=carte&set=' + encodeURIComponent('../referentiel')],
   ];
@@ -522,25 +568,42 @@ describe('G4 — seuls les lots du catalogue publié, intacts et attestés, sont
 // --- Chargement réel des dépendances navigateur (relecture Codex PR #2, #2/#3) ---------
 
 describe('chargement des dépendances FONDA en conditions navigateur (aucun global pré-injecté)', () => {
+  // validate.js AVANT evenements.js : evenements.js capture FondaValidate.validerEvenement
+  // à l'évaluation de son UMD (chargerScript idempotent : le premier chargé gagne).
   const ORDRE = [
+    'fonda/scripts/validate.js?v=1',
     'fonda/engine/catalogue.js?v=4',
-    'fonda/engine/evenements.js?v=3',
-    'fonda/engine/liens.js?v=4',
+    'fonda/engine/evenements.js?v=4',
+    'fonda/engine/liens.js?v=5',
     'fonda/engine/carte-reponse-produite.js?v=4',
+    'fonda/engine/emission.js?v=1',
   ];
   const MOTEUR = 'fonda/engine/moteur-correction-v1.js';
 
   test('lien de défi (calendrier) : graphe complet chargé dans l\'ordre, une seule fois, et le défi se lance', async () => {
     const journalScripts = [];
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: CALENDRIER, journalScripts });
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER, journalScripts });
     assert.deepEqual(journalScripts, [...ORDRE, MOTEUR], 'moteur chargé en dernier, après résolution de l\'entrée');
-    assert.match(texteDe(root), /classe 601/);
+    assert.match(texteDe(root), /— niveau 6e/);
     assert.match(texteDe(root), /Carte 1 \/ 6/);
   });
 
   test('page niveau avec défis programmés : FondaLiens disponible (plus de "FondaLiens is undefined")', async () => {
-    const root = await demarrerBootstrap({ search: '?fonda=1&page=niveau&niveau=6e&semaine=41', calendrier: CALENDRIER });
+    const journalScripts = [];
+    const root = await demarrerBootstrap({ search: '?fonda=1&page=niveau&niveau=6e&semaine=41', calendrier: CALENDRIER, journalScripts });
     assert.ok(trouverParClasse(root, 'fonda-liens-niveau'), 'liste de liens absente');
+    assert.deepEqual(journalScripts, ORDRE);
+  });
+
+  test('page calendrier (chargeur calendrier) : validate.js aussi AVANT evenements.js (même piège de capture)', async () => {
+    const journalScripts = [];
+    await demarrerBootstrap({ search: '?fonda=1&page=calendrier', calendrier: CALENDRIER, journalScripts });
+    assert.deepEqual(journalScripts, [
+      'fonda/scripts/validate.js?v=1',
+      'fonda/engine/catalogue.js?v=4',
+      'fonda/engine/evenements.js?v=4',
+      'fonda/engine/liens.js?v=5',
+    ]);
   });
 
   for (const fichier of ORDRE.map((s) => s.split('?')[0])) {
@@ -948,9 +1011,9 @@ describe('retour vers l\'index depuis un paquet libre', () => {
     assert.ok(versIndex(root), 'retour index absent sur l\'écran de fin');
   });
 
-  test('défi de classe (calendrier, grp) : pas de lien vers l\'index (parcours de classe inchangé)', async () => {
-    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_601_resolution-problemes', calendrier: CALENDRIER });
-    assert.match(texteDe(root), /classe 601/);
+  test('défi du calendrier (niveau) : pas de lien vers l\'index (parcours de classe inchangé)', async () => {
+    const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER });
+    assert.match(texteDe(root), /— niveau 6e/);
     assert.equal(versIndex(root), undefined);
   });
 });
@@ -1153,30 +1216,31 @@ const semainesDe = (periodeId, bande = BANDE_MILIEU) => {
 };
 const entreesPeriode = (periodeId, bande = BANDE_MILIEU) => semainesDe(periodeId, bande).flatMap((x) => entreesDe(x.iso_week, bande));
 const entreesBande = (bande = BANDE_MILIEU) => CALENDRIER_REEL.semaines.flatMap((x) => entreesDe(x.iso_week, bande));
-const classesDu = (niveau) => CLASSES.filter((c) => c.startsWith(niveau[0]));
 const slugDe = (notionId) => notionId.slice(notionId.indexOf('.') + 1);
-// Page niveau : un lien par classe du niveau et par fiche LIÉE de la semaine.
-const liensAttendus = (niveau, iso) => classesDu(niveau).length * entreesDe(iso).filter(estLiee).length;
-// Couples EXACTS (classe × notion), multiplicité comprise : attendus (dérivés) et obtenus (page).
+const PALIER_TXT = { nI: 'Initial', nF: 'Final' };
+// Page niveau : UN lien par fiche LIÉE de la semaine, partagé par les classes du niveau.
+const liensAttendus = (niveau, iso) => entreesDe(iso).filter(estLiee).length;
+// Triplets EXACTS (niveau × notion × palier), multiplicité comprise : attendus (dérivés) et obtenus (page).
 const couplesAttendus = (niveau, iso, cal = CALENDRIER_REEL) => {
   const sem = cal.semaines.find((x) => x.iso_week === iso);
   const lies = sem.entrees.filter((e) => e.bande === BANDE_MILIEU && e.statut === 'publie' && PUBLIES_CAL.has(e.set_id));
-  return classesDu(niveau).flatMap((c) => lies.map((e) => `${c}×${slugDe(e.notion_id)}`)).sort();
+  return lies.map((e) => `${niveau}×${slugDe(e.notion_id)}×${e.palier}`).sort();
 };
 const couplesObtenus = (root, iso, cal = CALENDRIER_REEL) => {
-  const slugs = cal.semaines.find((x) => x.iso_week === iso).entrees.map((e) => slugDe(e.notion_id));
-  // Classe ET notion lues dans le defi_id de l'URL (defi_<année>-w<semaine>_<classe>_<slug>) ;
-  // le libellé affiché doit concorder avec la classe du lien.
+  const entrees = cal.semaines.find((x) => x.iso_week === iso).entrees;
+  // Niveau, notion et palier lus dans le defi_id de l'URL (grammaire SPEC-moteur-a §6) ;
+  // le libellé affiché doit concorder avec la notion et le palier du lien (aucun numéro de classe).
   return tousParClasse(root, 'fonda-lien-classe').map((li) => {
     const href = decodeURIComponent(li.children[1].href);
-    const m = /[?&]defi=defi_\d{4}-w(\d{1,2})_(\d{3})_([a-z0-9-]+)$/.exec(href);
+    const m = /[?&]defi=defi_(\d{4})-w(\d{1,2})_(6e|5e|4e|3e)_([a-z0-9-]+)_(nI|nF)$/.exec(href);
     assert.ok(m, `defi_id illisible : ${href}`);
-    assert.equal(Number(m[1]), iso, `semaine du defi_id : ${href}`);
-    assert.equal(li.children[0].textContent, m[2], `libellé ≠ classe du lien : ${href}`);
-    return `${m[2]}×${slugs.includes(m[3]) ? m[3] : 'AUTRE'}`;
+    assert.equal(Number(m[2]), iso, `semaine du defi_id : ${href}`);
+    const entree = entrees.find((e) => slugDe(e.notion_id) === m[4]);
+    const notion = entree && REFERENTIEL.notions.find((n) => n.id === entree.notion_id);
+    assert.equal(li.children[0].textContent, `${notion ? notion.libelle : '?'} — palier ${PALIER_TXT[m[5]]}`, `libellé ≠ notion/palier du lien : ${href}`);
+    return `${m[3]}×${entree ? m[4] : 'AUTRE'}×${m[5]}`;
   }).sort();
 };
-const PALIER_TXT = { nI: 'Initial', nF: 'Final' };
 const DIFFICULTE_TXT = { rouge: 'difficulté forte', ambre: 'difficulté moyenne', vert: 'difficulté faible' };
 // Calendrier SYNTHÉTIQUE mixte (indépendant des données réelles) : S45 bande milieu = maths
 // PUBLIÉE (au catalogue) + français PLANIFIÉE — garantit toujours les deux branches.
@@ -1374,6 +1438,7 @@ describe('?fonda=1 — accueil « Notions de la semaine » (porte : sélecteur d
     assert.ok(liens.some((h) => /choix=niveau$/.test(h)), 'changer de niveau');
     const prof = tousParClasse(root, 'fonda-cal-prof');
     assert.equal(prof.length, 1, 'accès enseignant mis en avant');
+    assert.equal(prof[0].textContent, 'Défis de la semaine (5e) — liens à partager →');
     assert.match(prof[0].href, new RegExp(`page=niveau&niveau=5e&semaine=${REF.S45.iso}$`), 'la semaine affichée est transmise');
   });
 
@@ -1468,16 +1533,38 @@ describe('?fonda=1&page=calendrier — page d\'affichage par période', () => {
   test('page niveau (parcours existant) avec le vrai calendrier v2 : liens des seules fiches PUBLIÉES de la semaine, jamais de lien planifié', async () => {
     const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=niveau&niveau=4e' });
     const liens = tousParClasse(root, 'fonda-lien-classe');
-    assert.equal(liens.length, liensAttendus('4e', REF.S45.iso), 'un lien par classe de 4e et par fiche publiée de la semaine');
-    assert.deepEqual(couplesObtenus(root, REF.S45.iso), couplesAttendus('4e', REF.S45.iso), 'couples classe × notion EXACTS (aucun doublon, aucun manque, jamais une planifiée)');
+    assert.equal(liens.length, liensAttendus('4e', REF.S45.iso), 'un lien par fiche publiée de la semaine (plus un par classe)');
+    assert.deepEqual(couplesObtenus(root, REF.S45.iso), couplesAttendus('4e', REF.S45.iso), 'triplets niveau × notion × palier EXACTS (aucun doublon, aucun manque, jamais une planifiée)');
   });
 
   test('page niveau, scénario MIXTE synthétique : liens maths seulement, jamais la fiche planifiée', async () => {
     const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=niveau&niveau=4e', calendrier: CALENDRIER_MIXTE });
-    const attendus = couplesAttendus('4e', REF.S45.iso, CALENDRIER_MIXTE);
-    assert.equal(attendus.length, classesDu('4e').length);
-    assert.ok(attendus.every((c) => c.endsWith('×grandeurs-mesures')));
-    assert.deepEqual(couplesObtenus(root, REF.S45.iso, CALENDRIER_MIXTE), attendus);
+    assert.deepEqual(couplesAttendus('4e', REF.S45.iso, CALENDRIER_MIXTE), ['4e×grandeurs-mesures×nI']);
+    assert.deepEqual(couplesObtenus(root, REF.S45.iso, CALENDRIER_MIXTE), ['4e×grandeurs-mesures×nI']);
+  });
+
+  test('année ISO par le front : semaine 01 commençant le lundi 2029-12-31 -> defi_2030-w1_…, et ce lien s\'ouvre', async () => {
+    const entree = { notion_id: 'maths.grandeurs-mesures', matiere: 'maths', palier: 'nI', bande: BANDE_MILIEU, difficulte: { valeur: 'rouge', source: 'priorite_initiale' }, statut: 'publie', set_id: 'set_fonda_grandeurs-mesures_nI_02' };
+    const cal = { version: 2, semaines: [{ iso_week: 1, du: '2029-12-31', au: '2030-01-04', entrees: [entree] }] };
+    const page = await demarrerBootstrap({ search: '?fonda=1&page=niveau&niveau=4e&semaine=1', calendrier: cal });
+    const liens = tousParClasse(page, 'fonda-lien-classe');
+    assert.equal(liens.length, 1);
+    const href = liens[0].children[1].href;
+    assert.ok(href.endsWith('?fonda=1&defi=defi_2030-w1_4e_grandeurs-mesures_nI'), href);
+    const defi = await demarrerBootstrap({ search: href.slice(href.indexOf('?')), calendrier: cal });
+    assert.match(texteDe(defi), /— niveau 4e/);
+    assert.match(texteDe(defi), /Carte 1 \//);
+    const autreAnnee = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2029-w1_4e_grandeurs-mesures_nI', calendrier: cal });
+    assert.match(texteDe(autreAnnee), /Entraînement libre/);
+  });
+
+  test('page niveau, scénario MIXTE : lien et libellé écrits en dur (defi_id par niveau, année ISO, aucun numéro de classe)', async () => {
+    assert.equal(REF.S45.iso, 45);
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=niveau&niveau=4e', calendrier: CALENDRIER_MIXTE });
+    const liens = tousParClasse(root, 'fonda-lien-classe');
+    assert.equal(liens.length, 1);
+    assert.equal(liens[0].children[0].textContent, 'Maîtriser grandeurs, mesures et unités — palier Initial');
+    assert.ok(liens[0].children[1].href.endsWith('?fonda=1&defi=defi_2026-w45_4e_grandeurs-mesures_nI'), liens[0].children[1].href);
   });
 });
 
@@ -1489,16 +1576,16 @@ describe('calendrier v2 — corrections après relecture Codex', () => {
     assert.equal(etatDuJour(CALENDRIER_REEL, new Date('2026-11-08T22:30:00Z')).semaine.iso_week, REF.S45.iso);
   });
 
-  test('week-end : l\'accueil (S45) et « Défis par classe » montrent la même semaine', async () => {
+  test('week-end : l\'accueil (S45) et « Défis de la semaine » montrent la même semaine', async () => {
     const accueil = await demarrerLe(REF.S45.dimanche, { search: '?fonda=1&niveau=4e' });
     const prof = tousParClasse(accueil, 'fonda-cal-prof')[0];
     assert.match(prof.href, new RegExp(`semaine=${REF.S45.iso}$`));
     const page = await demarrerLe(REF.S45.dimanche, { search: prof.href.slice(prof.href.indexOf('?')) });
-    assert.equal(tousParClasse(page, 'fonda-lien-classe').length, liensAttendus('4e', REF.S45.iso), 'liens par classe de S45, pas « Aucun défi »');
+    assert.equal(tousParClasse(page, 'fonda-lien-classe').length, liensAttendus('4e', REF.S45.iso), 'liens de S45, pas « Aucun défi »');
     assert.deepEqual(couplesObtenus(page, REF.S45.iso), couplesAttendus('4e', REF.S45.iso));
   });
 
-  test('vacances : « Défis par classe » vise la semaine de la reprise', async () => {
+  test('vacances : « Défis de la semaine » vise la semaine de la reprise', async () => {
     const accueil = await demarrerLe('2026-10-27', { search: '?fonda=1&niveau=5e' });
     assert.match(tousParClasse(accueil, 'fonda-cal-prof')[0].href, new RegExp(`semaine=${REF.S45.iso}$`));
   });
@@ -1538,9 +1625,583 @@ describe('page niveau ouverte directement : même règle de jour que l\'accueil 
     }
   });
 
-  test('accès direct sans semaine= le dimanche : liens par classe affichés', async () => {
+  test('accès direct sans semaine= le dimanche : liens du niveau affichés', async () => {
     const root = await demarrerLe(REF.S45.dimanche, { search: '?fonda=1&page=niveau&niveau=4e' });
     assert.equal(tousParClasse(root, 'fonda-lien-classe').length, liensAttendus('4e', REF.S45.iso));
     assert.deepEqual(couplesObtenus(root, REF.S45.iso), couplesAttendus('4e', REF.S45.iso));
+  });
+});
+
+// --- Câblage de l'émission : quiz FONDA -> soumettreTentative -> webhook de collecte ---
+// Cas construit sur une entrée RÉELLE du calendrier : S50 (2026-12-07), bande c4-milieu,
+// maths.resolution-problemes nI, set_fonda_resolution-problemes_nI_02, lien niveau 5e.
+// Attendus écrits EN DUR (jamais recalculés par le code testé).
+
+const DEFI_S50 = 'defi_2026-w50_5e_resolution-problemes_nI';
+const SET_S50 = 'set_fonda_resolution-problemes_nI_02';
+const LIEN_S50 = `?fonda=1&defi=${DEFI_S50}`;
+const URL_WEBHOOK = 'https://n8n.srv868991.hstgr.cloud/webhook/box-fonda-events';
+const CONFIG_WEBHOOK = Object.freeze({ WEBHOOK_FONDA_EVENTS: URL_WEBHOOK });
+const CLE_MESURE_V2 = 'fonda_evt_mesure_v2';
+const INSTANT_REPONSE = '2026-12-08T10:17:42Z';
+const EVENEMENT_S50_IT01 = Object.freeze({
+  ts: '2026-12-08T10:00:00.000Z',
+  niveau: '5e',
+  defi_id: 'defi_2026-w50_5e_resolution-problemes_nI',
+  notion_id: 'maths.resolution-problemes',
+  palier: 'nI',
+  set_id: 'set_fonda_resolution-problemes_nI_02',
+  item_id: 'it01',
+  result: 1,
+  ctx: 'maison',
+  rang_local: 1,
+  dt_jours: null,
+});
+
+function creerStockage(init = {}) {
+  const m = new Map(Object.entries(init));
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { m.set(k, String(v)); },
+    _m: m,
+  };
+}
+const lireMesureV2 = (st) => { const brut = st.getItem(CLE_MESURE_V2); return brut === null ? null : JSON.parse(brut); };
+const attendreTicks = async (n = 20) => { for (let i = 0; i < n; i += 1) await new Promise((r) => setTimeout(r, 0)); };
+const appelsWebhook = (journalOptions) => journalOptions.filter(([chemin]) => chemin === URL_WEBHOOK);
+
+// Répond à la carte courante (saisie puis « Valider »), horloge figée à INSTANT_REPONSE.
+async function repondre(root, saisie) {
+  const input = tousParClasse(root, 'fonda-reponse-input')[0];
+  assert.ok(input, 'champ de réponse absent');
+  if (typeof saisie === 'function') saisie(input); else input.value = saisie;
+  mockCal.timers.enable({ apis: ['Date'], now: new Date(INSTANT_REPONSE) });
+  try { trouverBoutonParTexte(root, 'Valider').__click(); } finally { mockCal.timers.reset(); }
+  await attendreTicks();
+}
+
+// Lance un défi avec un stockage injecté ; nettoie toujours le global.
+async function avecStockage(stockage, fn) {
+  global.localStorage = stockage;
+  try { return await fn(); } finally { delete global.localStorage; }
+}
+
+describe('émission — globals navigateur (validate.js UMD chargé avant evenements.js)', () => {
+  test('FondaValidate, FondaEvenements, FondaEmission définis ; soumettreTentative émet (validerEvenement capturé)', async () => {
+    await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+    const w = global.window;
+    assert.equal(typeof w.FondaValidate.validerEvenement, 'function');
+    assert.equal(typeof w.FondaEvenements.soumettreTentative, 'function');
+    assert.equal(typeof w.FondaEmission.viderFileEvenements, 'function');
+    const st = creerStockage();
+    const r = w.FondaEvenements.soumettreTentative({
+      defiId: DEFI_S50, niveau: '5e', itemId: 'it01', setId: SET_S50, notionId: 'maths.resolution-problemes',
+      palier: 'nI', ctx: 'maison', reussite: true, scored: true, stockage: st, maintenant: () => new Date(INSTANT_REPONSE),
+    });
+    assert.equal(r.emis, true, `raison : ${r.raison}`);
+    assert.deepEqual({ ...r.event }, EVENEMENT_S50_IT01);
+  });
+});
+
+describe('émission — défi résolu, une carte comptée -> un événement sous fonda_evt_mesure_v2', () => {
+  test('r.compte=true : exactement un événement, 11 champs en dur (item_id réel du lot)', async () => {
+    assert.equal(require(`../data/lots/${SET_S50}.json`).cartes[0].item_id, 'it01', 'fixture : 1re carte du lot réel');
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      assert.match(texteDe(root), /— niveau 5e/);
+      assert.equal(lireMesureV2(st), null, 'rien écrit avant la première réponse');
+      await repondre(root, '5,70');
+    });
+    const mesure = lireMesureV2(st);
+    assert.equal(mesure.file.length, 1);
+    assert.deepEqual(mesure.file[0], EVENEMENT_S50_IT01);
+    assert.deepEqual(Object.keys(mesure.verrous), ['[2026,50,"set_fonda_resolution-problemes_nI_02","it01"]']);
+  });
+
+  test('item_id lu AU MOMENT de l\'émission (index courant, jamais figé) : 2e carte -> it02', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      await repondre(root, '5,70');
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      assert.match(texteDe(root), /Carte 2 \/ 5/);
+      await repondre(root, '11');
+    });
+    const file = lireMesureV2(st).file;
+    assert.deepEqual(file.map((e) => [e.item_id, e.result]), [['it01', 1], ['it02', 1]]);
+  });
+
+  test('réponse fausse : événement émis avec result 0', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      await repondre(root, '42');
+    });
+    assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, result: 0 }]);
+  });
+
+  test('r.compte=false (issue « erreur » technique) : AUCUNE écriture, navigation intacte', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      await repondre(root, (input) => {
+        Object.defineProperty(input, 'value', { get() { throw new Error('saisie illisible'); }, set() {}, configurable: true });
+      });
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '', 'la navigation suit le résultat');
+    });
+    assert.equal(lireMesureV2(st), null);
+    assert.deepEqual([...st._m.keys()], []);
+  });
+});
+
+describe('émission — entraînement libre : rien n\'est émis', () => {
+  test('page=carte&set=… : ni soumettreTentative, ni écriture, ni webhook (même avec une file en attente)', async () => {
+    const enAttente = { verrous: {}, historique: {}, file: [EVENEMENT_S50_IT01] };
+    const st = creerStockage({ [CLE_MESURE_V2]: JSON.stringify(enAttente) });
+    const journalOptions = [];
+    let appels = 0;
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: `?fonda=1&page=carte&set=${SET_S50}`, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+      const vraie = global.window.FondaEvenements.soumettreTentative;
+      global.window.FondaEvenements.soumettreTentative = (...a) => { appels += 1; return vraie(...a); };
+      assert.doesNotMatch(texteDe(root), /— niveau/);
+      await repondre(root, '5,70');
+    });
+    assert.equal(appels, 0);
+    assert.deepEqual(appelsWebhook(journalOptions), []);
+    assert.equal(st.getItem(CLE_MESURE_V2), JSON.stringify(enAttente), 'stockage strictement inchangé');
+  });
+});
+
+describe('émission — D2 niveau : box_fonda_niveau s\'il est valide, sinon celui du defi_id', () => {
+  const cas = [
+    { libelle: 'box_fonda_niveau = 4e -> 4e (même sur un lien 5e)', memorise: '4e', attendu: '4e' },
+    { libelle: 'box_fonda_niveau absent -> niveau du defi_id (5e)', memorise: undefined, attendu: '5e' },
+    { libelle: 'box_fonda_niveau hors {6e,5e,4e,3e} -> niveau du defi_id (5e)', memorise: '4eme', attendu: '5e' },
+  ];
+  for (const { libelle, memorise, attendu } of cas) {
+    test(libelle, async () => {
+      const st = creerStockage(memorise === undefined ? {} : { box_fonda_niveau: memorise });
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+        await repondre(root, '5,70');
+      });
+      assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, niveau: attendu }]);
+    });
+  }
+});
+
+describe('émission — D3 ctx : ?ctx= s\'il appartient à {df,maison,classe}, sinon maison', () => {
+  const cas = [
+    { ctx: 'df', attendu: 'df' },
+    { ctx: 'classe', attendu: 'classe' },
+    { ctx: 'bus', attendu: 'maison' },
+    { ctx: '', attendu: 'maison' },
+  ];
+  for (const { ctx, attendu } of cas) {
+    test(`?ctx=${ctx} -> ${attendu}`, async () => {
+      const st = creerStockage();
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: `${LIEN_S50}&ctx=${ctx}`, calendrier: CALENDRIER_REEL });
+        await repondre(root, '5,70');
+      });
+      assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, ctx: attendu }]);
+    });
+  }
+});
+
+describe('émission — D4/D5 webhook : envoi non bloquant, retrait sur 2xx seulement', () => {
+  test('js/config.js expose window.BOX_CONFIG.WEBHOOK_FONDA_EVENTS (chemin du workflow box-fonda-events)', () => {
+    const ctx = { window: {} };
+    vm.runInNewContext(fsTest.readFileSync(pathTest.join(__dirname, '../../js/config.js'), 'utf8'), ctx);
+    assert.equal(ctx.window.BOX_CONFIG.WEBHOOK_FONDA_EVENTS, 'https://n8n.srv868991.hstgr.cloud/webhook/box-fonda-events');
+    const wf = JSON.parse(fsTest.readFileSync(pathTest.join(__dirname, '../../n8n/fonda-collecte/box-fonda-events.json'), 'utf8'));
+    const chemins = wf.nodes.filter((n) => n.type === 'n8n-nodes-base.webhook').map((n) => n.parameters.path);
+    assert.ok(chemins.length > 0 && chemins.every((c) => c === 'box-fonda-events'));
+  });
+
+  test('sans URL (BOX_CONFIG absent) : fetch jamais appelé vers un webhook, l\'événement reste en file', async () => {
+    const st = creerStockage();
+    const journalFetch = [];
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, journalFetch });
+      await repondre(root, '5,70');
+    });
+    assert.ok(journalFetch.every((c) => c.startsWith('fonda/')), `fetch hors fichiers du dépôt : ${journalFetch}`);
+    assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
+  });
+
+  test('2xx : un POST JSON keepalive au webhook, puis l\'événement est retiré (verrou conservé)', async () => {
+    const st = creerStockage();
+    const journalOptions = [];
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+      await repondre(root, '5,70');
+    });
+    const appels = appelsWebhook(journalOptions);
+    assert.equal(appels.length, 1);
+    const { signal, ...options } = appels[0][1];
+    assert.deepEqual(options, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(EVENEMENT_S50_IT01),
+      keepalive: true,
+    });
+    assert.ok(signal instanceof AbortSignal, 'le POST porte un AbortSignal (délai maximal DELAI_ENVOI_MS)');
+    assert.equal(signal.aborted, false);
+    const mesure = lireMesureV2(st);
+    assert.deepEqual(mesure.file, []);
+    assert.deepEqual(Object.keys(mesure.verrous), ['[2026,50,"set_fonda_resolution-problemes_nI_02","it01"]']);
+  });
+
+  test('404 (ok=false) : l\'événement reste en file, inchangé', async () => {
+    const st = creerStockage();
+    const journalOptions = [];
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: false, journalOptions });
+      await repondre(root, '5,70');
+    });
+    assert.equal(appelsWebhook(journalOptions).length, 1);
+    assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
+  });
+
+  test('erreur réseau (fetch rejette) : aucune exception, l\'événement reste en file', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: 'rejet' });
+      await repondre(root, '5,70');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+    });
+    assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
+  });
+
+  test('webhook qui ne répond jamais : la révision n\'attend pas (carte suivante immédiatement)', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: 'jamais' });
+      await repondre(root, '5,70');
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      assert.match(texteDe(root), /Carte 2 \/ 5/);
+    });
+    assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
+  });
+
+  test('purge au chargement d\'un défi : une file en attente est envoyée avant toute réponse', async () => {
+    const st = creerStockage({ [CLE_MESURE_V2]: JSON.stringify({ verrous: {}, historique: {}, file: [EVENEMENT_S50_IT01] }) });
+    const journalOptions = [];
+    await avecStockage(st, async () => {
+      await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+    });
+    const appels = appelsWebhook(journalOptions);
+    assert.equal(appels.length, 1);
+    assert.equal(appels[0][1].body, JSON.stringify(EVENEMENT_S50_IT01));
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('stockage indisponible (localStorage lève) : aucune exception, navigation intacte', async () => {
+    const st = { getItem() { throw new Error('indisponible'); }, setItem() { throw new Error('indisponible'); } };
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true });
+      await repondre(root, '5,70');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+    });
+  });
+});
+
+// --- Mono-vidage : au plus un vidage en vol, demandes coalescées (relecture Codex #1) ---
+// Webhook à réponse DIFFÉRÉE, pilotée par le test : chaque POST reste en vol jusqu'à
+// liberer(). Attendus en dur (item_id littéraux), jamais recalculés.
+
+function webhookDiffere() {
+  const enAttente = [];
+  const corps = [];
+  return {
+    reponse: (chemin, options) => new Promise((resoudre, rejeter) => {
+      corps.push(JSON.parse(options.body));
+      const liberer = () => resoudre({ ok: true, status: 200 });
+      // Simule le délai dépassé : fetch rejette avec une AbortError (AbortSignal.timeout).
+      liberer.rejeter = () => rejeter(new DOMException('délai dépassé', 'TimeoutError'));
+      enAttente.push(liberer);
+    }),
+    enAttente,
+    corps,
+    async rejeterPremier() {
+      enAttente.shift().rejeter();
+      await attendreTicks();
+    },
+    async toutLiberer() {
+      for (let garde = 0; enAttente.length > 0 && garde < 20; garde += 1) {
+        enAttente.shift()();
+        await attendreTicks();
+      }
+    },
+  };
+}
+
+describe('émission — un seul vidage à la fois (pas de doublon quand un POST est en vol)', () => {
+  test('e1 en vol puis e2 émis : exactement deux POST (it01 puis it02), e1 jamais renvoyé, file vide', async () => {
+    const st = creerStockage();
+    const w = webhookDiffere();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      await repondre(root, '5,70');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'POST de e1 parti, encore en vol');
+      assert.equal(w.enAttente.length, 1);
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, '11');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'aucun second vidage tant que e1 est en vol');
+      await w.toutLiberer();
+    });
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it02']);
+    assert.deepEqual(w.corps[0], EVENEMENT_S50_IT01);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('purge au chargement encore en vol puis 1re réponse : coalescée, aucun POST en double', async () => {
+    const ancien = { ...EVENEMENT_S50_IT01, item_id: 'it05', ts: '2026-12-07T09:00:00.000Z' };
+    const st = creerStockage({ [CLE_MESURE_V2]: JSON.stringify({ verrous: {}, historique: {}, file: [ancien] }) });
+    const w = webhookDiffere();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it05'], 'purge partie au chargement, en vol');
+      await repondre(root, '5,70');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it05'], 'la 1re réponse attend la fin de la purge');
+      await w.toutLiberer();
+    });
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it05', 'it01']);
+    assert.equal(w.corps[0].ts, '2026-12-07T09:00:00.000Z');
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('demandes multiples pendant un vol : UNE seule relance, qui emporte tout ce qui a été ajouté', async () => {
+    const st = creerStockage();
+    const w = webhookDiffere();
+    let vidages = 0;
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      // Compte les vidages APRÈS la purge du chargement (file vide, déjà terminée).
+      const emission = global.window.FondaEmission;
+      const vraiVider = emission.viderFileEvenements;
+      emission.viderFileEvenements = (...args) => { vidages += 1; return vraiVider(...args); };
+      await repondre(root, '5,70');
+      for (const saisie of ['11', 'C']) {
+        trouverBoutonParTexte(root, 'Carte suivante →').__click();
+        await attendreTicks();
+        await repondre(root, saisie);
+      }
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01']);
+      assert.equal(vidages, 1, 'deux demandes pendant le vol : aucun vidage de plus');
+      await w.toutLiberer();
+    });
+    assert.equal(vidages, 2, 'le vidage de it01 + EXACTEMENT une relance coalescée');
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it02', 'it03']);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+});
+
+// --- Échecs pendant le mono-vidage (relecture Codex ciblée : délai, rejet, stockage) ---
+describe('émission — échecs d\'envoi : l\'ordonnanceur se libère, l\'événement reste en file', () => {
+  test('POST abandonné (délai dépassé -> fetch rejette) : drapeau libéré, la carte suivante renvoie it01 puis it02', async () => {
+    const st = creerStockage();
+    const w = webhookDiffere();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      await repondre(root, '5,70');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01']);
+      await w.rejeterPremier();
+      assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01], 'rejet : it01 reste en file');
+      assert.equal(w.enAttente.length, 0, 'aucune relance auto-entretenue après un échec');
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, '11');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01'], 'nouveau vidage parti : drapeau libéré');
+      await w.toutLiberer();
+    });
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01', 'it02']);
+    assert.deepEqual(w.corps[1], EVENEMENT_S50_IT01);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('rejet du POST en vol ALORS qu\'une demande attend : la relance repart et renvoie it01 (jamais perdu) puis it02', async () => {
+    const st = creerStockage();
+    const w = webhookDiffere();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
+      await repondre(root, '5,70');
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, '11');
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'demande coalescée pendant le vol');
+      await w.rejeterPremier();
+      assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01'], 'relance coalescée partie après le rejet');
+      await w.toutLiberer();
+    });
+    assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01', 'it02']);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('stockage devenu indisponible entre deux vidages : no-op sans exception, file intacte, drapeau non figé', async () => {
+    const base = creerStockage();
+    let panne = false;
+    const st = {
+      getItem: (k) => { if (panne) throw new Error('indisponible'); return base.getItem(k); },
+      setItem: (k, v) => { if (panne) throw new Error('indisponible'); base.setItem(k, v); },
+    };
+    const corps = [];
+    let premier = true;
+    const reponse = (chemin, options) => {
+      corps.push(JSON.parse(options.body).item_id);
+      if (premier) { premier = false; return Promise.reject(new Error('réseau')); }
+      return Promise.resolve({ ok: true, status: 200 });
+    };
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: reponse });
+      await repondre(root, '5,70');
+      assert.deepEqual(corps, ['it01']);
+      const avantPanne = base.getItem(CLE_MESURE_V2);
+      panne = true;
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, '11');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '', 'navigation intacte');
+      assert.deepEqual(corps, ['it01'], 'stockage illisible : aucun POST');
+      assert.equal(base.getItem(CLE_MESURE_V2), avantPanne, 'file intacte (aucune écriture pendant la panne)');
+      panne = false;
+      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      await attendreTicks();
+      await repondre(root, 'C');
+    });
+    assert.deepEqual(corps, ['it01', 'it01', 'it03'], 'stockage revenu : vidage relancé (drapeau non figé)');
+    assert.deepEqual(lireMesureV2(base).file, []);
+  });
+
+  test('délai câblé : AbortSignal.timeout(10000) par POST ; son abandon fait rejeter le POST, it01 reste en file puis repart', async () => {
+    const st = creerStockage();
+    const delais = [];
+    const controleurs = [];
+    const vrai = AbortSignal.timeout;
+    AbortSignal.timeout = (ms) => { delais.push(ms); const c = new AbortController(); controleurs.push(c); return c.signal; };
+    const corps = [];
+    const enAttente = [];
+    // Faux fetch qui ne répond JAMAIS de lui-même : seul l'abandon de SON signal le fait rejeter.
+    const reponse = (chemin, options) => new Promise((resoudre, rejeter) => {
+      corps.push(JSON.parse(options.body).item_id);
+      const signal = options.signal;
+      assert.ok(signal, 'POST sans signal');
+      signal.addEventListener('abort', () => rejeter(signal.reason));
+      enAttente.push(() => resoudre({ ok: true, status: 200 }));
+    });
+    try {
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: reponse });
+        await repondre(root, '5,70');
+        assert.deepEqual(delais, [10000], 'un AbortSignal.timeout(10000) pour le POST de it01');
+        assert.deepEqual(corps, ['it01']);
+        controleurs[0].abort(new DOMException('délai dépassé', 'TimeoutError'));
+        enAttente.shift();
+        await attendreTicks();
+        assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01], 'POST abandonné : it01 reste en file');
+        trouverBoutonParTexte(root, 'Carte suivante →').__click();
+        await attendreTicks();
+        await repondre(root, '11');
+        assert.deepEqual(corps, ['it01', 'it01'], 'vidage suivant parti : drapeau libéré par l\'abandon');
+        assert.equal(controleurs[1].signal.aborted, false, 'signal NEUF pour le nouvel essai');
+        for (let garde = 0; enAttente.length > 0 && garde < 10; garde += 1) { enAttente.shift()(); await attendreTicks(); }
+      });
+    } finally { AbortSignal.timeout = vrai; }
+    assert.deepEqual(delais, [10000, 10000, 10000]);
+    assert.deepEqual(corps, ['it01', 'it01', 'it02']);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('AbortSignal.timeout présent mais qui LÈVE : le POST part quand même, sans signal, et l\'événement est retiré', async () => {
+    const st = creerStockage();
+    const journalOptions = [];
+    const vrai = AbortSignal.timeout;
+    AbortSignal.timeout = () => { throw new TypeError('implémentation défectueuse'); };
+    try {
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+        await repondre(root, '5,70');
+      });
+    } finally { AbortSignal.timeout = vrai; }
+    const appels = appelsWebhook(journalOptions);
+    assert.equal(appels.length, 1);
+    assert.equal(appels[0][1].signal, undefined);
+    assert.equal(appels[0][1].body, JSON.stringify(EVENEMENT_S50_IT01));
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+
+  test('AbortSignal.timeout absent (ancien navigateur) : le POST part quand même, sans signal', async () => {
+    const st = creerStockage();
+    const journalOptions = [];
+    const vrai = AbortSignal.timeout;
+    delete AbortSignal.timeout;
+    try {
+      await avecStockage(st, async () => {
+        const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true, journalOptions });
+        await repondre(root, '5,70');
+      });
+    } finally { AbortSignal.timeout = vrai; }
+    const appels = appelsWebhook(journalOptions);
+    assert.equal(appels.length, 1);
+    assert.equal(appels[0][1].signal, undefined);
+    assert.deepEqual(lireMesureV2(st).file, []);
+  });
+});
+
+// --- Vrai parcours « seconde chance » (relecture Codex #2) --------------------------
+// Le moteur est verrouillé par version + SRI + registre (CDC §4.3) et les lots
+// historiques sont liés au moteur v1 figé (M1) : un moteur synthétique exigerait de
+// forger registre et catalogue. Le bouchon est donc posé à la frontière qui transmet
+// le résultat du moteur à onResultat : carte-reponse-produite.js (chargé sans SRI),
+// remplacé par un composant qui rejoue un scénario de résultats, un par clic « Valider ».
+const COMPOSANT_SCENARISE = `(function (root) {
+  root.FondaCarteReponseProduite = {
+    montrerCarteReponseProduite(container, { onResultat }) {
+      const bouton = document.createElement('button');
+      bouton.textContent = 'Valider';
+      bouton.addEventListener('click', () => { onResultat(root.__scenarioCarte.shift()); });
+      container.textContent = '';
+      container.appendChild(bouton);
+    },
+  };
+})(self);`;
+
+describe('émission — seconde chance : seule la 1re soumission (compte=true) émet', () => {
+  test('« presque » (compte=true, carte_terminee=false) puis seconde chance (compte=false) : un seul événement, result 0', async () => {
+    const st = creerStockage();
+    let soumissions = 0;
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, remplacements: { 'fonda/engine/carte-reponse-produite.js': COMPOSANT_SCENARISE } });
+      const evenements = global.window.FondaEvenements;
+      const vraiSoumettre = evenements.soumettreTentative;
+      evenements.soumettreTentative = (...args) => { soumissions += 1; return vraiSoumettre(...args); };
+      global.window.__scenarioCarte = [
+        { compte: true, reussite: false, carte_terminee: false },
+        { compte: false, reussite: true, carte_terminee: true },
+      ];
+      const cliquer = () => {
+        mockCal.timers.enable({ apis: ['Date'], now: new Date(INSTANT_REPONSE) });
+        // Par balise : le conteneur du bouchon a lui aussi « Valider » pour texte agrégé.
+        try { tousParTag(root, 'button').find((b) => b.textContent === 'Valider').__click(); } finally { mockCal.timers.reset(); }
+      };
+      cliquer();
+      await attendreTicks();
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, 'none', 'seconde chance ouverte');
+      assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, result: 0 }], 'émis dès la 1re soumission');
+      assert.equal(soumissions, 1);
+      cliquer();
+      await attendreTicks();
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+    });
+    assert.equal(soumissions, 1, 'compte=false : soumettreTentative jamais appelé (garde au point d\'appel, indépendante du verrou)');
+    const mesure = lireMesureV2(st);
+    assert.deepEqual(mesure.file, [{ ...EVENEMENT_S50_IT01, result: 0 }]);
+    assert.deepEqual(Object.keys(mesure.verrous), ['[2026,50,"set_fonda_resolution-problemes_nI_02","it01"]']);
   });
 });

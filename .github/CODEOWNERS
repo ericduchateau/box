@@ -75,3 +75,21 @@
 /fonda/scripts/interim.test.js             @ericduchateau
 /fonda/scripts/attestation-signee-v3.test.js @ericduchateau
 /fonda/scripts/vecteurs-canonique-interim.js @ericduchateau
+# Orchestrateur de la cérémonie multi-lots : enchaîne signature, extraction et publication.
+/fonda/scripts/orchestrer-lots.js          @ericduchateau
+/fonda/scripts/orchestrer-lots.test.js     @ericduchateau
+/fonda/scripts/orchestrer-lots-git.test.js @ericduchateau
+# CDC de relecture (§21.8 point 6, r10.7) : fichier de confiance — il porte les ancres du patch
+# figé et l'empreinte du témoin ; les tests témoins (P1) seront ajoutés avec eux.
+/docs/CDC-fonda-relecture.md               @ericduchateau
+# Témoin de la saisie locale, son ancre et les cas locaux figés (CDC §21.8 point 6, P1) : fichiers
+# de confiance, protection procédurale (relecture d'Éric, non délégable).
+/fonda/scripts/temoin-saisie-locale.test.js @ericduchateau
+/fonda/scripts/temoin-ancre.test.js        @ericduchateau
+/fonda/scripts/signer-cloture-local.test.js @ericduchateau
+# Recette P4 (outils d'isolement recette/prod, hors chemin de signature et hors périmètre du témoin) :
+# transport GET seulement, sonde d'observation, comparateur dépôt <-> live, et leurs tests.
+/outils-recette/                           @ericduchateau
+/n8n/fonda-relecture-page/                 @ericduchateau
+# Outil d'import de recette (ÉCRITURE explicite, séparé de l'oracle lecture seule) : P4b.
+/outils-import/                            @ericduchateau

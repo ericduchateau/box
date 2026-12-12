@@ -1,0 +1,20 @@
+{
+  "profil": "recette",
+  "nomEmettre": "FONDA RECETTE - Emettre relecture",
+  "nomCloturer": "FONDA RECETTE - Cloturer relecture",
+  "nomConfirmer": "FONDA RECETTE - Confirmer relecture",
+  "nomPage": "FONDA RECETTE - Page relecture",
+  "cheminEmettre": "fonda-recette-emettre",
+  "cheminCloturer": "fonda-recette-cloturer",
+  "cheminPage": "fonda-recette-select",
+  "cheminConfirmer": "fonda-recette-select-confirm",
+  "dossierCandidats": "1SfEymNWRwg5tGu_mgRv12jmrEu710dGR",
+  "dossierRelecture": "1aRVD1BdVtkuDqPFabO_fQBdVMb0CSzTG",
+  "dossierDecisions": "1UbGhHAIyxoPLT_F9WrJpA52xORtt9Eaj",
+  "tableRelecteurs": "hh5uTRuoKi5FwEiM",
+  "urlMoteurs": "https://cdn.jsdelivr.net/gh/ericduchateau/box@e66fe79818caec87e47ee964c52a4efef2e386f8/fonda/engine",
+  "credentialDrive": { "id": "rIQA9xF9tYcrhEb1", "name": "FONDA RECETTE Drive" },
+  "credentialEmettre": { "id": "oNP2I7TyfU1uDIyo", "name": "FONDA RECETTE Emettre Token" },
+  "credentialCloturer": { "id": "AzsWdsfTUbhhUENY", "name": "FONDA RECETTE Cloturer Token" },
+  "credentialGmail": { "id": "I8NVi8hVrF6TRNIn", "name": "FONDA RECETTE Gmail relecture" }
+}

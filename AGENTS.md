@@ -59,7 +59,7 @@ Contexte : dépôt à l'AAP **CARDIE-SEPIA 2026-2027** (échéance **21/10/2026*
 ## Conventions
 
 - **Paliers** : `nI` (Initial) / `nF` (Final) — difficulté *dans* une notion, indépendante du niveau de classe. **Jamais "n0".**
-- **Tags d'événement** : `grp` (groupe choisi par le **prof** au lancement, **jamais** un élève) ; `ctx` ∈ {`df`, `maison`, `classe`}.
+- **Tags d'événement** : `niveau` ∈ {`6e`, `5e`, `4e`, `3e`} (sélecteur du niveau, **jamais** un élève ni une classe ; remplace `grp`, `docs/SPEC-moteur-a.md` §6) ; `ctx` ∈ {`df`, `maison`, `classe`}.
 - **Couleurs de notion** : `gris` (non évaluée) · `vert` (≥ 75 %) · `ambre` (50–75 %) · `rouge` (< 50 %) · `trou`/⬛ (notion due sans fiche exploitable).
 - **Fichiers de données** : `referentiel.json`, `calendar.json`, `coverage.json`, `dashboard.json` ; événements = lignes du Sheet (schéma PRD §3.2) ; file de relecture (PRD §3.6). Respecter les schémas du PRD.
 - **Routage relecture** : relecteur **attribué à la notion** dans `referentiel.json` (dérivé de `notion_id`, jamais du libellé de matière) — français → **Justine** ; mathématiques → **Éric**.
@@ -97,3 +97,4 @@ Contexte : dépôt à l'AAP **CARDIE-SEPIA 2026-2027** (échéance **21/10/2026*
 - Normaliser accents / pluriels en profil `orthographe` — **c'est la cible de la mesure**, pas du bruit.
 - Imposer une tolérance de correction **globale** : elle est **par carte**.
 - Casser la compat des anciens liens n8n (validation/rejet).
+- Tester avec un autre Node que la CI : la CI tourne en **Node 22** (`.node-version`). Sur le Mac, lancer les tests FONDA avec `"$(brew --prefix node@22)/bin/node" --test` (node@24 reste le Node par défaut) ; un vert en Node 24 ne suffit pas (P5-2 : minuterie d'`AbortSignal.timeout` non référencée, annulation en Node 22 seulement).

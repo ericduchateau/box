@@ -1,5 +1,6 @@
 // Suite de tests — émission d'événements Box-FONDA (T3).
-// Référence : docs/PRD-Box-FONDA.md §3.2, §5.1, §6 ; AGENTS.md G2/G3.
+// Référence : docs/PRD-Box-FONDA.md §3.2, §5.1, §6 ; docs/SPEC-moteur-a.md §6 (niveau,
+// grammaire du defi_id, décision 1b = B) ; AGENTS.md G2/G3.
 // Écrite à partir de la table de cas-limites validée par Éric, AVANT l'implémentation
 // (fonda/engine/evenements.js). Zéro dépendance, test runner natif Node.
 //
@@ -11,16 +12,16 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   soumettreTentative,
-  extraireGrpDepuisDefiId,
-  grpEstAutorise,
+  parserDefiId,
+  niveauEstValide,
+  NIVEAUX,
   ctxEstValide,
+  formeEvenementPlausible,
   CLE_MESURE,
 } = require('./evenements.js');
 
-const CLASSES = require('../data/classes.json');
 const REFERENTIEL = require('../data/referentiel.json');
 const NOTION_IDS = new Set(REFERENTIEL.notions.map((n) => n.id));
-const UNE_NOTION = REFERENTIEL.notions[0].id;
 
 function lireFile(stockage) {
   const brut = stockage.getItem(CLE_MESURE);
@@ -47,15 +48,15 @@ function creerStockageIndisponible() {
 }
 
 const CONTEXTE_BASE = {
-  defiId: 'defi_2026-w41_601_fractions',
+  defiId: 'defi_2026-w41_6e_resolution-problemes_nI',
+  niveau: '6e',
   itemId: 'it01',
   setId: 'box_fonda_test01',
-  notionId: UNE_NOTION,
+  notionId: 'maths.resolution-problemes',
   palier: 'nI',
   ctx: 'classe',
   reussite: true,
   scored: true,
-  classesAutorisees: CLASSES,
   notionIdsConnus: NOTION_IDS,
 };
 
@@ -64,10 +65,10 @@ function soumettre(overrides = {}, stockage = creerStockageFactice(), maintenant
 }
 
 describe('cas 1 — soumission admissible : event conforme, rang_local 1, dt_jours null, ts arrondi à l\'heure', () => {
-  test('grp lu depuis defi_id, result=1, conforme au validateur T1', () => {
+  test('niveau = celui de l\'appelant (sélecteur), result=1, conforme au validateur T1', () => {
     const r = soumettre();
     assert.equal(r.emis, true);
-    assert.equal(r.event.grp, '601');
+    assert.equal(r.event.niveau, '6e');
     assert.equal(r.event.result, 1);
     assert.equal(r.event.rang_local, 1);
     assert.equal(r.event.dt_jours, null);
@@ -103,7 +104,7 @@ describe('cas 1 — soumission admissible : event conforme, rang_local 1, dt_jou
     const r = soumettre();
     assert.deepEqual(
       Object.keys(r.event).sort(),
-      ['ctx', 'defi_id', 'dt_jours', 'grp', 'item_id', 'notion_id', 'palier', 'rang_local', 'result', 'set_id', 'ts'].sort(),
+      ['ctx', 'defi_id', 'dt_jours', 'item_id', 'niveau', 'notion_id', 'palier', 'rang_local', 'result', 'set_id', 'ts'],
     );
   });
 });
@@ -126,6 +127,76 @@ describe('cas 2/13 — un vote par (defi_id, item_id) : rechargement / double-cl
     assert.equal([onglet1.emis, onglet2.emis].filter(Boolean).length, 1);
     assert.equal(lireFile(stockagePartage).length, 1);
   });
+
+  test('clé de verrou CANONIQUE écrite en dur : (année, semaine numérique, set_id, item_id), sans le niveau', () => {
+    const stockage = creerStockageFactice();
+    soumettre({}, stockage);
+    assert.deepEqual(Object.keys(JSON.parse(stockage.getItem(CLE_MESURE)).verrous), ['[2026,41,"box_fonda_test01","it01"]']);
+  });
+
+  test('w5 puis w05 (même occurrence, deux écritures) -> deja_vote', () => {
+    const stockage = creerStockageFactice();
+    const r1 = soumettre({ defiId: 'defi_2026-w5_6e_resolution-problemes_nI' }, stockage);
+    const r2 = soumettre({ defiId: 'defi_2026-w05_6e_resolution-problemes_nI' }, stockage);
+    assert.equal(r1.emis, true);
+    assert.deepEqual(r2, { emis: false, raison: 'deja_vote' });
+    assert.equal(lireFile(stockage).length, 1);
+  });
+
+  test('rebascule de niveau (lien 6e puis lien 5e, même carte, même semaine) -> deja_vote', () => {
+    const stockage = creerStockageFactice();
+    const r1 = soumettre({ defiId: 'defi_2026-w41_6e_resolution-problemes_nI', niveau: '6e' }, stockage);
+    const r2 = soumettre({ defiId: 'defi_2026-w41_5e_resolution-problemes_nI', niveau: '5e' }, stockage);
+    assert.equal(r1.emis, true);
+    assert.deepEqual(r2, { emis: false, raison: 'deja_vote' });
+    assert.equal(lireFile(stockage).length, 1);
+  });
+
+  test('autre carte (autre set_id) ou autre année, même semaine : votes distincts', () => {
+    const stockage = creerStockageFactice();
+    assert.equal(soumettre({}, stockage).emis, true);
+    assert.equal(soumettre({ setId: 'box_fonda_test02' }, stockage).emis, true);
+    assert.equal(soumettre({ defiId: 'defi_2027-w41_6e_resolution-problemes_nI' }, stockage, () => new Date('2027-10-12T10:00:00Z')).emis, true);
+    assert.equal(lireFile(stockage).length, 3);
+  });
+});
+
+describe('clé de stockage fonda_evt_mesure_v2 : les données à l\'ancienne clé sont ignorées, jamais mélangées', () => {
+  test('CLE_MESURE écrite en dur', () => {
+    assert.equal(CLE_MESURE, 'fonda_evt_mesure_v2');
+  });
+
+  test('un ancien blob (verrou et file à l\'ancienne clé) n\'empêche pas le vote et reste intact', () => {
+    const stockage = creerStockageFactice();
+    const ancien = JSON.stringify({ verrous: { '["defi_2026-w41_6e_resolution-problemes_nI","it01"]': true }, historique: {}, file: [{ grp: '601' }] });
+    stockage.setItem('fonda_evt_mesure', ancien);
+    const r = soumettre({}, stockage);
+    assert.equal(r.emis, true);
+    assert.equal(r.event.rang_local, 1);
+    assert.equal(stockage.getItem('fonda_evt_mesure'), ancien);
+    assert.deepEqual(lireFile(stockage), [r.event]);
+  });
+});
+
+describe('ordre des rejets cumulés : non_score > contexte_invalide > defi_id_invalide > niveau_invalide > contexte_incomplet > identifiant_invalide > defi_id_incoherent > stockage', () => {
+  const INCOHERENT = 'defi_2026-w41_6e_comprendre-consigne_nI';
+  const horlogeInvalide = () => new Date('invalide');
+  const cas = [
+    ['non_score', { scored: false, ctx: 'x', defiId: 'x', niveau: 'x', itemId: undefined, setId: 'a b' }, true],
+    ['contexte_invalide', { ctx: 'x', defiId: 'x', niveau: 'x', itemId: undefined, setId: 'a b' }, true],
+    ['defi_id_invalide', { defiId: 'x', niveau: 'x', itemId: undefined, setId: 'a b' }, true],
+    ['niveau_invalide', { niveau: 'x', itemId: undefined, setId: 'a b', defiId: INCOHERENT }, true],
+    ['contexte_incomplet', { itemId: undefined, setId: 'a b', defiId: INCOHERENT }, true],
+    ['identifiant_invalide', { setId: 'a b', defiId: INCOHERENT }, true],
+    ['defi_id_incoherent', { defiId: INCOHERENT }, true],
+    ['stockage_indisponible', {}, true],
+  ];
+  for (const [raison, overrides, stockageEnPanne] of cas) {
+    test(`${raison} prime sur toutes les erreurs suivantes`, () => {
+      const stockage = stockageEnPanne ? creerStockageIndisponible() : creerStockageFactice();
+      assert.deepEqual(soumettre(overrides, stockage, horlogeInvalide), { emis: false, raison });
+    });
+  }
 });
 
 describe('cas 3 — seconde chance (scored:false) : aucune émission, aucune écriture, rang_local inchangé', () => {
@@ -142,7 +213,7 @@ describe('cas 3 — seconde chance (scored:false) : aucune émission, aucune éc
     soumettre({}, stockage); // 1re tentative, scored
     soumettre({ scored: false, reussite: true }, stockage); // seconde chance, ignorée
     const suivante = soumettre(
-      { defiId: 'defi_2026-w42_601_fractions' }, // occurrence suivante
+      { defiId: 'defi_2026-w42_6e_resolution-problemes_nI' }, // occurrence suivante
       stockage,
       () => new Date('2026-10-12T10:00:00Z'),
     );
@@ -155,7 +226,7 @@ describe('cas 4 — même item, occurrence suivante (autre defi_id) : nouvel eve
     const stockage = creerStockageFactice();
     soumettre({}, stockage, () => new Date('2026-10-05T10:00:00Z'));
     const r2 = soumettre(
-      { defiId: 'defi_2026-w42_601_fractions' },
+      { defiId: 'defi_2026-w42_6e_resolution-problemes_nI' },
       stockage,
       () => new Date('2026-10-12T14:00:00Z'),
     );
@@ -166,30 +237,32 @@ describe('cas 4 — même item, occurrence suivante (autre defi_id) : nouvel eve
   });
 });
 
-describe('cas 5 — grp hors classes.json : aucun event (entraînement)', () => {
-  test('grpEstAutorise rejette "6e4", "604 " (espace), "abc" ; accepte "601"', () => {
-    assert.equal(grpEstAutorise('6e4', CLASSES), false);
-    assert.equal(grpEstAutorise('604 ', CLASSES), false);
-    assert.equal(grpEstAutorise('abc', CLASSES), false);
-    assert.equal(grpEstAutorise('601', CLASSES), true);
+describe('cas 1b/5 — niveau : fourni par l\'appelant (sélecteur), validé dans {6e,5e,4e,3e}, jamais tiré du defi_id', () => {
+  test('(1b = B) defi_id en 6e, niveau 4e du sélecteur -> émis, event.niveau = 4e (le désaccord n\'invalide pas)', () => {
+    const r = soumettre({ niveau: '4e' });
+    assert.equal(r.emis, true);
+    assert.equal(r.event.niveau, '4e');
+    assert.equal(r.event.defi_id, 'defi_2026-w41_6e_resolution-problemes_nI');
   });
 
-  test('defi_id bien formé mais grp absent du roster (ex. "609") -> aucun event', () => {
-    const r = soumettre({ defiId: 'defi_2026-w41_609_fractions' });
-    assert.equal(r.emis, false);
-    assert.equal(r.raison, 'grp_non_autorise');
+  test('niveau absent ou hors ensemble -> niveau_invalide, aucune écriture', () => {
+    for (const niveau of [undefined, null, '', '6', '6E', '6e ', '2nde', 'cm2', 6, '601']) {
+      const stockage = creerStockageFactice();
+      const r = soumettre({ niveau }, stockage);
+      assert.deepEqual(r, { emis: false, raison: 'niveau_invalide' }, `niveau=${JSON.stringify(niveau)}`);
+      assert.equal(stockage._brut.size, 0);
+    }
   });
 
-  test('(doc point 2) classesAutorisees est INJECTÉ, jamais relu depuis classes.json : la vérification n\'est fiable que si l\'appelant passe la vraie liste', () => {
-    // Démontre le contrat de confiance (même modèle que `stockage`) : si l'appelant
-    // injecte une liste divergente, le module reste cohérent avec CE qu'il reçoit —
-    // ce n'est pas une faille de evenements.js, c'est une responsabilité d'intégration
-    // (T4) documentée au README.
-    const r = soumettre({ classesAutorisees: ['999'] }); // liste volontairement fausse
-    assert.equal(r.emis, false);
-    assert.equal(r.raison, 'grp_non_autorise'); // "601" n'est pas dans CETTE liste injectée
-    const r2 = soumettre({ defiId: 'defi_2026-w41_999_fractions', classesAutorisees: ['999'] });
-    assert.equal(r2.emis, true); // "999" n'existe pas dans le vrai classes.json, mais la liste injectée l'autorise
+  test('niveauEstValide accepte exactement les 4 niveaux ; NIVEAUX est gelé', () => {
+    assert.deepEqual(NIVEAUX, ['6e', '5e', '4e', '3e']);
+    assert.equal(Object.isFrozen(NIVEAUX), true);
+    for (const n of ['6e', '5e', '4e', '3e']) assert.equal(niveauEstValide(n), true);
+    for (const n of ['2e', '6E', ' 6e', '601', '', undefined, null, 6]) assert.equal(niveauEstValide(n), false);
+  });
+
+  test('ordre des contrôles : defi_id invalide prime sur niveau invalide', () => {
+    assert.equal(soumettre({ defiId: 'x', niveau: 'x' }).raison, 'defi_id_invalide');
   });
 });
 
@@ -227,11 +300,13 @@ describe('cas 7 — liste blanche stricte : un champ hors schéma est toujours r
   });
 
   test('(critique Codex) un échec de validation ne renvoie jamais la valeur fautive à l\'appelant', () => {
-    const r = soumettre({ notionId: 'notion-qui-n-existe-pas' });
+    // Notion bien formée et cohérente avec le defi_id, mais absente du référentiel :
+    // seul le validateur T1 la refuse.
+    const r = soumettre({ notionId: 'maths.qui-n-existe-pas', defiId: 'defi_2026-w41_6e_qui-n-existe-pas_nI' });
     assert.equal(r.emis, false);
     assert.equal(r.raison, 'event_invalide');
     assert.equal('erreurs' in r, false);
-    assert.equal(JSON.stringify(r).includes('notion-qui-n-existe-pas'), false);
+    assert.equal(JSON.stringify(r).includes('qui-n-existe-pas'), false);
   });
 });
 
@@ -247,7 +322,10 @@ describe('(critique Codex) garde-fou de NATURE sur itemId/setId/notionId : pas d
   });
 
   test('un identifiant technique plausible (lettres/chiffres/._-, <=64) passe, sans vérification sémantique', () => {
-    const r = soumettre({ itemId: 'it_02.v1-b', setId: 'box-fonda-test01', notionId: 'notion.inexistante-mais-bien-formee', notionIdsConnus: undefined });
+    const r = soumettre({
+      itemId: 'it_02.v1-b', setId: 'box-fonda-test01', notionId: 'notion.inexistante-mais-bien-formee',
+      defiId: 'defi_2026-w41_6e_inexistante-mais-bien-formee_nI', notionIdsConnus: undefined,
+    });
     // "bien formé" au sens syntaxique n'implique pas "valide au sens référentiel" :
     // sans notionIdsConnus, ce module ne vérifie QUE la nature, jamais l'existence.
     assert.equal(r.emis, true);
@@ -256,18 +334,82 @@ describe('(critique Codex) garde-fou de NATURE sur itemId/setId/notionId : pas d
 
 describe('cas 8 — defi_id inconnu / absent / malformé : aucun event, pas d\'occurrence fabriquée', () => {
   test('defi_id absent, vide, ou ne respectant pas le format', () => {
-    for (const defiId of [undefined, null, '', 'nimporte-quoi', 'defi_2026-w41_fractions']) {
+    for (const defiId of [
+      undefined, null, '', 'nimporte-quoi', 'defi_2026-w41_fractions',
+      'defi_2026-w41_601_resolution-problemes', // ancien format (classe, sans palier)
+      'defi_2026-w41_6e_resolution-problemes', // sans palier
+      'defi_2026-w41_2nde_resolution-problemes_nI', 'defi_2026-w41_6E_resolution-problemes_nI', // jeton de niveau
+      'defi_2026-w41_6e_resolution-problemes_n0', 'defi_2026-w41_6e_resolution-problemes_nf', // palier
+      'defi_2026-w0_6e_resolution-problemes_nI', 'defi_2026-w54_6e_resolution-problemes_nI',
+      'defi_2027-w53_6e_resolution-problemes_nI', // 2027 n'a que 52 semaines ISO
+      'defi_202-w41_6e_resolution-problemes_nI', 'defi_2026-w41_6e_Resolution-problemes_nI',
+      'defi_2026-w41_6e_resolution-problemes_nI ',
+    ]) {
       const r = soumettre({ defiId });
       assert.equal(r.emis, false);
       assert.equal(r.raison, 'defi_id_invalide', `defiId=${JSON.stringify(defiId)}`);
     }
   });
 
-  test('extraireGrpDepuisDefiId retourne null sur une forme invalide, le grp sinon', () => {
-    assert.equal(extraireGrpDepuisDefiId('defi_2026-w41_601_fractions'), '601');
-    assert.equal(extraireGrpDepuisDefiId('defi_2026-w41_6e4_fractions'), null);
-    assert.equal(extraireGrpDepuisDefiId(''), null);
-    assert.equal(extraireGrpDepuisDefiId(undefined), null);
+  test('parserDefiId : les 5 segments, ou null (semaine ISO inexistante comprise)', () => {
+    assert.deepEqual(parserDefiId('defi_2026-w41_6e_resolution-problemes_nI'), {
+      annee: '2026', semaine: '41', niveau: '6e', notionSlug: 'resolution-problemes', palier: 'nI',
+    });
+    assert.deepEqual(parserDefiId('defi_2026-w53_3e_comprendre-consigne_nF'), {
+      annee: '2026', semaine: '53', niveau: '3e', notionSlug: 'comprendre-consigne', palier: 'nF',
+    }); // 2026 a 53 semaines ISO
+    assert.deepEqual(parserDefiId('defi_2020-w53_5e_x_nI'), { annee: '2020', semaine: '53', niveau: '5e', notionSlug: 'x', palier: 'nI' }); // bissextile commençant un mercredi
+    assert.equal(parserDefiId('defi_2027-w53_6e_x_nI'), null);
+    assert.equal(parserDefiId('defi_2026-w00_6e_x_nI'), null);
+    assert.equal(parserDefiId('defi_2026-w41_601_x'), null);
+    assert.equal(parserDefiId(''), null);
+    assert.equal(parserDefiId(undefined), null);
+  });
+});
+
+describe('P1 — cohérence slug/palier entre defi_id et contexte (le niveau en est exclu, 1b = B)', () => {
+  test('slug du defi_id différent de celui du notionId -> defi_id_incoherent, aucune écriture', () => {
+    const stockage = creerStockageFactice();
+    const r = soumettre({ defiId: 'defi_2026-w41_6e_comprendre-consigne_nI' }, stockage);
+    assert.deepEqual(r, { emis: false, raison: 'defi_id_incoherent' });
+    assert.equal(stockage._brut.size, 0);
+  });
+
+  test('palier du defi_id différent du palier -> defi_id_incoherent', () => {
+    assert.deepEqual(soumettre({ defiId: 'defi_2026-w41_6e_resolution-problemes_nF' }), { emis: false, raison: 'defi_id_incoherent' });
+    assert.deepEqual(soumettre({ palier: 'nF' }), { emis: false, raison: 'defi_id_incoherent' });
+  });
+
+  test('ordre : identifiant_invalide prime sur defi_id_incoherent', () => {
+    assert.equal(soumettre({ notionId: 'maths autre' }).raison, 'identifiant_invalide');
+  });
+});
+
+describe('formeEvenementPlausible — mêmes règles que la construction (niveau, grammaire, slug/palier), sans cohérence de niveau', () => {
+  const base = () => ({ ...soumettre().event });
+
+  test('un événement construit par soumettreTentative est plausible', () => {
+    assert.equal(formeEvenementPlausible(base()), true);
+  });
+
+  test('niveau hors ensemble -> false', () => {
+    for (const niveau of ['601', '2nde', '', undefined]) assert.equal(formeEvenementPlausible({ ...base(), niveau }), false, String(niveau));
+  });
+
+  test('(1b = B, inverse de l\'ancien contrôle grp) niveau 4e avec un defi_id en 6e -> true', () => {
+    assert.equal(formeEvenementPlausible({ ...base(), niveau: '4e' }), true);
+  });
+
+  test('defi_id à l\'ancien format, slug ou palier incohérent -> false', () => {
+    assert.equal(formeEvenementPlausible({ ...base(), defi_id: 'defi_2026-w41_601_resolution-problemes' }), false);
+    assert.equal(formeEvenementPlausible({ ...base(), defi_id: 'defi_2026-w41_6e_comprendre-consigne_nI' }), false);
+    assert.equal(formeEvenementPlausible({ ...base(), palier: 'nF' }), false);
+  });
+
+  test('clé grp à la place de niveau (ancien schéma) -> false', () => {
+    const { niveau, ...reste } = base();
+    assert.equal(niveau, '6e');
+    assert.equal(formeEvenementPlausible({ ...reste, grp: '601' }), false);
   });
 });
 
@@ -344,8 +486,8 @@ describe('(critique Codex #5/#6) atomicité de l\'écriture et clés composites 
     const stockage = creerStockageFactice();
     // (setId="a::b", itemId="c") vs (setId="a", itemId="b::c") : avec une clé
     // "a::b"+"::"+"c" les deux couples produiraient la même clé "a::b::c".
-    const r1 = soumettre({ setId: 'a..b', itemId: 'c', defiId: 'defi_2026-w41_601_fractions' }, stockage);
-    const r2 = soumettre({ setId: 'a', itemId: 'b..c', defiId: 'defi_2026-w42_601_fractions' }, stockage, () => new Date('2026-10-12T10:00:00Z'));
+    const r1 = soumettre({ setId: 'a..b', itemId: 'c', defiId: 'defi_2026-w41_6e_resolution-problemes_nI' }, stockage);
+    const r2 = soumettre({ setId: 'a', itemId: 'b..c', defiId: 'defi_2026-w42_6e_resolution-problemes_nI' }, stockage, () => new Date('2026-10-12T10:00:00Z'));
     assert.equal(r1.emis, true);
     assert.equal(r2.emis, true);
     assert.equal(r1.event.rang_local, 1);
@@ -361,7 +503,7 @@ describe('cas 10 — l\'event déjà émis est immuable : pas de 2e vote, pas de
     const file = lireFile(stockage);
     assert.equal(file.length, 1);
     assert.equal(file[0].result, r1.event.result);
-    assert.equal(file[0].grp, r1.event.grp);
+    assert.equal(file[0].niveau, r1.event.niveau);
   });
 });
 
@@ -370,7 +512,7 @@ describe('cas 11 — horloge reculée / date future : dt_jours jamais négatif n
     const stockage = creerStockageFactice();
     soumettre({}, stockage, () => new Date('2026-10-12T10:00:00Z'));
     const r2 = soumettre(
-      { defiId: 'defi_2026-w40_601_fractions' },
+      { defiId: 'defi_2026-w40_6e_resolution-problemes_nI' },
       stockage,
       () => new Date('2026-10-05T10:00:00Z'), // "avant" le passage précédent
     );

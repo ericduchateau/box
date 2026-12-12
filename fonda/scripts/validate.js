@@ -1,16 +1,26 @@
-#!/usr/bin/env node
 // Validation maison, zéro dépendance, pour les contrats de données Box-FONDA (T1).
 // Référence : docs/PRD-Box-FONDA.md §3, §10, §14. Détail des choix d'enveloppe : fonda/data/README.md.
 // Usage : node fonda/scripts/validate.js
+//
+// UMD (câblage de l'émission) : en Node, module.exports ; dans le navigateur, root.FondaValidate
+// — lu par fonda/engine/evenements.js (capturé À L'ÉVALUATION : validate.js doit être chargé
+// AVANT lui) et fonda/engine/emission.js. Les validateurs purs ne touchent ni fs, ni path, ni
+// le disque ; le harnais CLI (fichiers, check()/fail(), sortie console) n'existe que derrière
+// require.main === module, avec fs/path chargés à ce moment-là seulement.
 
+(function (root, factory) {
+  'use strict';
+  const { api, cli } = factory();
+  if (typeof module === 'object' && module.exports) {
+    // Exports posés AVANT le CLI : validerCalendrier charge liens.js -> evenements.js -> ce
+    // fichier (dépendance circulaire), qui doit alors trouver validerEvenement.
+    module.exports = api;
+    if (require.main === module) cli({ fs: require('fs'), path: require('path'), dirname: __dirname });
+  } else {
+    root.FondaValidate = api;
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
 'use strict';
-
-const fs = require('fs');
-const path = require('path');
-
-const ROOT = path.resolve(__dirname, '..');
-const DATA_DIR = path.join(ROOT, 'data');
-const FIXTURES_DIR = path.join(ROOT, 'fixtures');
 
 const ID_PATTERN = /^(fr|maths)\.[a-z0-9-]+$/;
 const MATIERES = new Set(['français', 'maths']);
@@ -23,31 +33,6 @@ const RESULT_VALUES = new Set([0, 1]);
 const RELECTEURS = new Set(['justine', 'eric']);
 const RELECTEUR_ATTENDU = { 'français': 'justine', 'maths': 'eric' };
 const AXES = new Set(['Comprendre', 'Représenter', 'Raisonner', 'Exprimer']);
-
-let errors = [];
-let checks = 0;
-
-function fail(msg) {
-  errors.push(msg);
-}
-
-function check(label, fn) {
-  checks += 1;
-  try {
-    fn();
-  } catch (e) {
-    fail(`${label} : ${e.message}`);
-  }
-}
-
-function readJson(filePath) {
-  const raw = fs.readFileSync(filePath, 'utf-8');
-  try {
-    return JSON.parse(raw);
-  } catch (e) {
-    throw new Error(`JSON invalide dans ${path.relative(ROOT, filePath)} — ${e.message}`);
-  }
-}
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -80,6 +65,15 @@ function validateReferentielEnvelopeFields(data) {
   assert(isString(data.last_updated), '"last_updated" doit être une chaîne');
   assert(isArray(data.notions), '"notions" doit être un tableau');
   assert(data.notions.length > 0, '"notions" ne doit pas être vide');
+  // Le defi_id ne porte que le SLUG de la notion (docs/SPEC-moteur-a.md §6) : deux notions
+  // de même slug (ex. fr.x et maths.x) donneraient le même defi_id. Slugs uniques exigés.
+  const parSlug = new Map();
+  data.notions.forEach((n) => {
+    if (!n || typeof n.id !== 'string' || n.id.indexOf('.') < 0) return; // forme : validateNotionFields
+    const slug = n.id.slice(n.id.indexOf('.') + 1);
+    assert(!parSlug.has(slug) || parSlug.get(slug) === n.id, `slug "${slug}" en doublon (${parSlug.get(slug)}, ${n.id}) : le defi_id ne les distinguerait pas`);
+    parSlug.set(slug, n.id);
+  });
 }
 
 /**
@@ -140,29 +134,6 @@ function validerNotion(n) {
   } catch (err) {
     return { valide: false, erreurs: [err.message] };
   }
-}
-
-function validateReferentiel() {
-  const file = path.join(DATA_DIR, 'referentiel.json');
-  const data = readJson(file);
-
-  check('referentiel.json : enveloppe', () => validateReferentielEnvelopeFields(data));
-
-  const seenIds = new Set();
-  const notionIds = new Set();
-
-  (data.notions || []).forEach((n, i) => {
-    const where = `notions[${i}] (${n && n.id ? n.id : '?'})`;
-
-    check(`referentiel.json : ${where} — champs`, () => {
-      assert(!seenIds.has(n.id), `id "${n.id}" en doublon`);
-      seenIds.add(n.id);
-      notionIds.add(n.id);
-      validateNotionFields(n); // id manquant/mal formé : détecté ici (source unique de vérité)
-    });
-  });
-
-  return notionIds;
 }
 
 // ---------------------------------------------------------------------------
@@ -361,16 +332,6 @@ function validerCalendrier(cal, { referentiel, catalogue } = {}) {
   return erreurs.length ? { valide: false, erreurs } : { valide: true };
 }
 
-function validateCalendar() {
-  const data = readJson(path.join(DATA_DIR, 'calendar.json'));
-  const referentiel = readJson(path.join(DATA_DIR, 'referentiel.json'));
-  const catalogue = readJson(path.join(DATA_DIR, 'catalogue-fonda.json'));
-  const r = validerCalendrier(data, { referentiel, catalogue });
-  check('calendar.json : schéma v2, référentiel et catalogue publié', () => {
-    assert(r.valide, (r.erreurs || []).join(' ; '));
-  });
-}
-
 // ---------------------------------------------------------------------------
 // relecture-interim.json (CDC r9 §20.6) — validation COMPLÈTE (intrinsèque + calendaire
 // contre calendar.json du MÊME état) : fonda/scripts/interim.js, seule source des règles.
@@ -378,45 +339,6 @@ function validateCalendar() {
 
 function validerRelectureInterim(fichier, options) {
   return require('./interim.js').validerRelectureInterim(fichier, options);
-}
-
-function validateRelectureInterim() {
-  const fichier = readJson(path.join(DATA_DIR, 'relecture-interim.json'));
-  const calendrier = readJson(path.join(DATA_DIR, 'calendar.json'));
-  const e = validerRelectureInterim(fichier, { calendrier });
-  check('relecture-interim.json : entrées conformes, aucune fenêtre chevauchante, au ≤ fin de période', () => {
-    assert(e.length === 0, e.join(' ; '));
-  });
-}
-
-// ---------------------------------------------------------------------------
-// coverage.json / dashboard.json — enveloppes vides T1
-// ---------------------------------------------------------------------------
-
-function validateCoverage() {
-  const file = path.join(DATA_DIR, 'coverage.json');
-  const data = readJson(file);
-  check('coverage.json : enveloppe', () => {
-    assert(isInt(data.version), '"version" doit être un entier');
-    assert(isString(data.last_updated), '"last_updated" doit être une chaîne');
-    assert(isArray(data.notions), '"notions" doit être un tableau');
-  });
-}
-
-function validateDashboard() {
-  const file = path.join(DATA_DIR, 'dashboard.json');
-  const data = readJson(file);
-  check('dashboard.json : enveloppe', () => {
-    assert(isInt(data.version), '"version" doit être un entier');
-    assert(isString(data.last_updated), '"last_updated" doit être une chaîne');
-    assert(isArray(data.par_groupe), '"par_groupe" doit être un tableau');
-    assert(data.agrege_etablissement && typeof data.agrege_etablissement === 'object', '"agrege_etablissement" doit être un objet');
-    const adoption = data.agrege_etablissement.adoption || {};
-    ['n_profs', 'n_matieres', 'n_jeux', 'n_revisions'].forEach((k) => {
-      assert(isInt(adoption[k]), `agrege_etablissement.adoption.${k} doit être un entier`);
-    });
-    assert(isArray(data.agrege_etablissement.delta_par_notion), '"agrege_etablissement.delta_par_notion" doit être un tableau');
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -433,9 +355,12 @@ function validateDashboard() {
 // toute tentative de mutation. Le Set de travail est reconstruit à chaque usage à
 // partir de cette source gelée, jamais partagé muable.
 const EVENT_FIELDS_LIST = Object.freeze([
-  'ts', 'grp', 'defi_id', 'notion_id', 'palier', 'set_id', 'item_id',
+  'ts', 'niveau', 'defi_id', 'notion_id', 'palier', 'set_id', 'item_id',
   'result', 'ctx', 'rang_local', 'dt_jours',
 ]);
+
+// Niveau de l'événement (SPEC-moteur-a §6 : remplace grp) — ensemble fixe, jamais une classe.
+const NIVEAUX_EVENEMENT = new Set(['6e', '5e', '4e', '3e']);
 
 // Validation d'UN événement isolé — pas de lecture fichier, réutilisable (T3 : avant
 // mise en file d'un événement construit par fonda/engine/evenements.js).
@@ -450,7 +375,7 @@ function validateEventFields(e, notionIds) {
   assert(isNonEmptyString(e.ts), 'ts manquant');
   assert(!Number.isNaN(Date.parse(e.ts)), `ts "${e.ts}" n'est pas une date ISO valide`);
 
-  assert(isNonEmptyString(e.grp), 'grp manquant ou vide');
+  assert(NIVEAUX_EVENEMENT.has(e.niveau), `niveau "${e.niveau}" invalide (attendu: 6e | 5e | 4e | 3e)`);
   assert(isNonEmptyString(e.defi_id), 'defi_id manquant ou vide');
 
   assert(isNonEmptyString(e.notion_id), 'notion_id manquant ou vide');
@@ -471,21 +396,6 @@ function validateEventFields(e, notionIds) {
   }
 }
 
-function validateEventsSample(notionIds) {
-  const file = path.join(FIXTURES_DIR, 'events.sample.json');
-  const data = readJson(file);
-
-  check('events.sample.json : enveloppe', () => {
-    assert(isArray(data.events), '"events" doit être un tableau');
-    assert(data.events.length > 0, '"events" ne doit pas être vide');
-  });
-
-  (data.events || []).forEach((e, i) => {
-    const where = `events[${i}]`;
-    check(`events.sample.json : ${where}`, () => validateEventFields(e, notionIds));
-  });
-}
-
 /**
  * Valide UN événement isolé, sans accès disque — pour réutilisation hors de ce script
  * (T3 : juste avant de mettre un événement en file d'émission). `notionIds` peut être
@@ -502,49 +412,173 @@ function validerEvenement(e, notionIds) {
   }
 }
 
-module.exports = { validerEvenement, EVENT_FIELDS_LIST, validerNotion, validerEnveloppeReferentiel, validerCalendrier, validerRelectureInterim };
+const api = { validerEvenement, EVENT_FIELDS_LIST, validerNotion, validerEnveloppeReferentiel, validerCalendrier, validerRelectureInterim };
 
 // ---------------------------------------------------------------------------
-// run
+// Harnais CLI (node fonda/scripts/validate.js) — jamais évalué hors require.main
 // ---------------------------------------------------------------------------
 
-function main() {
-  check('fichiers présents', () => {
-    [
-      'data/referentiel.json',
-      'data/calendar.json',
-      'data/relecture-interim.json',
-      'data/coverage.json',
-      'data/dashboard.json',
-      'fixtures/events.sample.json',
-    ].forEach((rel) => {
-      assert(fs.existsSync(path.join(ROOT, rel)), `fichier manquant : fonda/${rel}`);
+function cli({ fs, path, dirname }) {
+  const ROOT = path.resolve(dirname, '..');
+  const DATA_DIR = path.join(ROOT, 'data');
+  const FIXTURES_DIR = path.join(ROOT, 'fixtures');
+
+  let errors = [];
+  let checks = 0;
+
+  function fail(msg) {
+    errors.push(msg);
+  }
+
+  function check(label, fn) {
+    checks += 1;
+    try {
+      fn();
+    } catch (e) {
+      fail(`${label} : ${e.message}`);
+    }
+  }
+
+  function readJson(filePath) {
+    const raw = fs.readFileSync(filePath, 'utf-8');
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      throw new Error(`JSON invalide dans ${path.relative(ROOT, filePath)} — ${e.message}`);
+    }
+  }
+
+  function validateReferentiel() {
+    const file = path.join(DATA_DIR, 'referentiel.json');
+    const data = readJson(file);
+
+    check('referentiel.json : enveloppe', () => validateReferentielEnvelopeFields(data));
+
+    const seenIds = new Set();
+    const notionIds = new Set();
+
+    (data.notions || []).forEach((n, i) => {
+      const where = `notions[${i}] (${n && n.id ? n.id : '?'})`;
+
+      check(`referentiel.json : ${where} — champs`, () => {
+        assert(!seenIds.has(n.id), `id "${n.id}" en doublon`);
+        seenIds.add(n.id);
+        notionIds.add(n.id);
+        validateNotionFields(n); // id manquant/mal formé : détecté ici (source unique de vérité)
+      });
     });
-  });
 
-  let notionIds = new Set();
-  if (errors.length === 0) {
-    notionIds = validateReferentiel();
-    validateCalendar();
-    validateRelectureInterim();
-    validateCoverage();
-    validateDashboard();
-    validateEventsSample(notionIds);
+    return notionIds;
   }
 
-  console.log(`Box-FONDA — validation des contrats de données (T1)`);
-  console.log(`${checks} vérification(s) exécutée(s).`);
-
-  if (errors.length > 0) {
-    console.log(`\n${errors.length} erreur(s) :\n`);
-    errors.forEach((e) => console.log(`  ✗ ${e}`));
-    process.exitCode = 1;
-  } else {
-    console.log('✓ Tout est conforme.');
-    process.exitCode = 0;
+  function validateCalendar() {
+    const data = readJson(path.join(DATA_DIR, 'calendar.json'));
+    const referentiel = readJson(path.join(DATA_DIR, 'referentiel.json'));
+    const catalogue = readJson(path.join(DATA_DIR, 'catalogue-fonda.json'));
+    const r = validerCalendrier(data, { referentiel, catalogue });
+    check('calendar.json : schéma v2, référentiel et catalogue publié', () => {
+      assert(r.valide, (r.erreurs || []).join(' ; '));
+    });
   }
-}
 
-if (require.main === module) {
+  function validateRelectureInterim() {
+    const fichier = readJson(path.join(DATA_DIR, 'relecture-interim.json'));
+    const calendrier = readJson(path.join(DATA_DIR, 'calendar.json'));
+    const e = validerRelectureInterim(fichier, { calendrier });
+    check('relecture-interim.json : entrées conformes, aucune fenêtre chevauchante, au ≤ fin de période', () => {
+      assert(e.length === 0, e.join(' ; '));
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // coverage.json / dashboard.json — enveloppes vides T1
+  // ---------------------------------------------------------------------------
+
+  function validateCoverage() {
+    const file = path.join(DATA_DIR, 'coverage.json');
+    const data = readJson(file);
+    check('coverage.json : enveloppe', () => {
+      assert(isInt(data.version), '"version" doit être un entier');
+      assert(isString(data.last_updated), '"last_updated" doit être une chaîne');
+      assert(isArray(data.notions), '"notions" doit être un tableau');
+    });
+  }
+
+  function validateDashboard() {
+    const file = path.join(DATA_DIR, 'dashboard.json');
+    const data = readJson(file);
+    check('dashboard.json : enveloppe', () => {
+      assert(isInt(data.version), '"version" doit être un entier');
+      assert(isString(data.last_updated), '"last_updated" doit être une chaîne');
+      assert(isArray(data.par_groupe), '"par_groupe" doit être un tableau');
+      assert(data.agrege_etablissement && typeof data.agrege_etablissement === 'object', '"agrege_etablissement" doit être un objet');
+      const adoption = data.agrege_etablissement.adoption || {};
+      ['n_matieres', 'n_revisions'].forEach((k) => {
+        assert(isInt(adoption[k]), `agrege_etablissement.adoption.${k} doit être un entier`);
+      });
+      // Non calculables depuis des événements anonymes (SPEC Moteur A §5 quater) : null honnête admis.
+      ['n_profs', 'n_jeux'].forEach((k) => {
+        assert(isInt(adoption[k]) || adoption[k] === null, `agrege_etablissement.adoption.${k} doit être un entier ou null`);
+      });
+      assert(isArray(data.agrege_etablissement.delta_par_notion), '"agrege_etablissement.delta_par_notion" doit être un tableau');
+    });
+  }
+
+  function validateEventsSample(notionIds) {
+    const file = path.join(FIXTURES_DIR, 'events.sample.json');
+    const data = readJson(file);
+
+    check('events.sample.json : enveloppe', () => {
+      assert(isArray(data.events), '"events" doit être un tableau');
+      assert(data.events.length > 0, '"events" ne doit pas être vide');
+    });
+
+    (data.events || []).forEach((e, i) => {
+      const where = `events[${i}]`;
+      check(`events.sample.json : ${where}`, () => validateEventFields(e, notionIds));
+    });
+  }
+
+  function main() {
+    check('fichiers présents', () => {
+      [
+        'data/referentiel.json',
+        'data/calendar.json',
+        'data/relecture-interim.json',
+        'data/coverage.json',
+        'data/dashboard.json',
+        'fixtures/events.sample.json',
+      ].forEach((rel) => {
+        assert(fs.existsSync(path.join(ROOT, rel)), `fichier manquant : fonda/${rel}`);
+      });
+    });
+
+    let notionIds = new Set();
+    if (errors.length === 0) {
+      notionIds = validateReferentiel();
+      validateCalendar();
+      validateRelectureInterim();
+      validateCoverage();
+      validateDashboard();
+      validateEventsSample(notionIds);
+    }
+
+    console.log(`Box-FONDA — validation des contrats de données (T1)`);
+    console.log(`${checks} vérification(s) exécutée(s).`);
+
+    if (errors.length > 0) {
+      console.log(`\n${errors.length} erreur(s) :\n`);
+      errors.forEach((e) => console.log(`  ✗ ${e}`));
+      process.exitCode = 1;
+    } else {
+      console.log('✓ Tout est conforme.');
+      process.exitCode = 0;
+    }
+  }
+
   main();
 }
+
+return { api, cli };
+
+}); // fin UMD

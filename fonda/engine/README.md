@@ -113,11 +113,11 @@ Inchangé : seuls les espaces sont pardonnés (après la couche de normalisation
 
 # `evenements.js` — émission d'événements de mesure (T3)
 
-Référence : [`docs/PRD-Box-FONDA.md`](../../docs/PRD-Box-FONDA.md) §3.2, §5.1, §6 ; `AGENTS.md` G2/G3. Construit, verrouille et met **localement** en file les événements de mesure pour `onResultat({ scored: true })` de T2 — **aucun appel réseau** (la collecte n8n est T5). `node --test fonda/engine/evenements.test.js` (33 tests). Révisé une fois suite critique Codex ciblée anonymat/verrou/seconde chance (lecture seule) — voir `AVANCEMENT.md` pour le détail.
+Référence : [`docs/PRD-Box-FONDA.md`](../../docs/PRD-Box-FONDA.md) §3.2, §5.1, §6 ; [`docs/SPEC-moteur-a.md`](../../docs/SPEC-moteur-a.md) §6 (niveau, grammaire du `defi_id`) ; `AGENTS.md` G2/G3. Construit, verrouille et met **localement** en file les événements de mesure pour `onResultat({ scored: true })` de T2 — **aucun appel réseau** (la collecte n8n est T5). `node --test fonda/engine/evenements.test.js` (44 tests). Révisé une fois suite critique Codex ciblée anonymat/verrou/seconde chance (lecture seule) — voir `AVANCEMENT.md` pour le détail.
 
 ## Pourquoi un module séparé de `correction.js`
 
-`correction.js`/`carte-reponse-produite.js` ne connaissent ni `grp`, ni `notion_id`, ni le contexte de session (cf. leur doc) — c'est volontaire, pour rester réutilisables hors Box-FONDA. `evenements.js` est la couche qui ajoute ce contexte et transforme un résultat de carte en événement de mesure anonyme.
+`correction.js`/`carte-reponse-produite.js` ne connaissent ni `niveau`, ni `notion_id`, ni le contexte de session (cf. leur doc) — c'est volontaire, pour rester réutilisables hors Box-FONDA. `evenements.js` est la couche qui ajoute ce contexte et transforme un résultat de carte en événement de mesure anonyme.
 
 ## API
 
@@ -126,8 +126,8 @@ const { soumettreTentative } = require('./evenements.js');
 
 soumettreTentative({
   defiId, itemId, setId, notionId, palier, ctx,  // contexte du défi, FOURNI par l'appelant (T4) — jamais deviné
+  niveau,                                         // '6e'|'5e'|'4e'|'3e' : sélecteur du socle (appelant) — fait foi
   reussite, scored,                               // issus de onResultat() de T2
-  classesAutorisees,                              // contenu de fonda/data/classes.json
   notionIdsConnus,                                // optionnel : ids de fonda/data/referentiel.json, pour une vraie vérification
   stockage,                                        // ex. window.localStorage — INJECTÉ, jamais lu en dur
   maintenant,                                      // () => new Date() — injecté, pour la testabilité
@@ -135,17 +135,18 @@ soumettreTentative({
 // → { emis: true, event } | { emis: false, raison: string }
 ```
 
-`event` contient **exactement** les 11 champs du schéma §3.2 (`ts, grp, defi_id, notion_id, palier, set_id, item_id, result, ctx, rang_local, dt_jours`), reconstruit champ par champ (jamais par copie de l'entrée — un paramètre étranger passé par erreur, ex. un nom d'élève, ne peut donc jamais fuiter) puis revalidé par `validerEvenement()` de T1 (liste blanche stricte) avant toute mise en file. En cas d'échec, `raison` est un **code générique** — jamais le détail de la valeur fautive (un message d'erreur n'est pas un canal d'évasion pour une donnée qu'on vient de refuser).
+`event` contient **exactement** les 11 champs du schéma §3.2 (`ts, niveau, defi_id, notion_id, palier, set_id, item_id, result, ctx, rang_local, dt_jours`), reconstruit champ par champ (jamais par copie de l'entrée — un paramètre étranger passé par erreur, ex. un nom d'élève, ne peut donc jamais fuiter) puis revalidé par `validerEvenement()` de T1 (liste blanche stricte) avant toute mise en file. En cas d'échec, `raison` est un **code générique** — jamais le détail de la valeur fautive (un message d'erreur n'est pas un canal d'évasion pour une donnée qu'on vient de refuser).
 
-## `grp` : exclusivement lu depuis `defi_id` (G2/G3)
+## `niveau` et `defi_id` (SPEC-moteur-a §6)
 
-`defi_id` a la forme `defi_{annee}-w{semaine}_{grp 3 chiffres}_{notion-slug}` (ex. `defi_2026-w41_601_fractions`) ; `grp` en est **extrait**, jamais saisi par l'élève ni déduit d'un nom/login/IP/historique. Deux échecs distincts :
-- `defi_id` ne respecte pas le format (grp absent ou pas 3 chiffres) → `raison: 'defi_id_invalide'` — « pas d'occurrence fabriquée depuis `rang_local` ».
-- `defi_id` bien formé mais le grp extrait n'est pas dans `classes.json` (ex. roster désynchronisé) → `raison: 'grp_non_autorise'`.
+`defi_id` suit la grammaire cible `defi_{annee}-w{semaine}_{niveau}_{slug}_{palier}` (ex. `defi_2026-w41_6e_resolution-problemes_nI`), motif `^defi_(\d{4})-w(\d{1,2})_(6e|5e|4e|3e)_([a-z0-9-]+)_(nI|nF)$`, la semaine devant **exister** dans l'année ISO (w53 seulement les années à 53 semaines). Même motif que `agregation.js` (`DEFI`) et que le Code node n8n de collecte : les trois doivent rester identiques.
 
-Dans les deux cas : **mode entraînement, aucune émission** — l'élève révise, rien n'est mesuré.
+Le **`niveau` de l'événement vient de l'appelant** (sélecteur du socle), validé dans l'ensemble fixe `NIVEAUX = ['6e','5e','4e','3e']` — jamais un élève, jamais une classe, plus de roster (`classes.json` n'est plus lu). Le segment niveau du `defi_id` est une **métadonnée** : décision **1b = B** (Éric, 2026-11-26), un désaccord avec `niveau` n'invalide pas la tentative. Le **slug** et le **palier** du `defi_id`, eux, doivent correspondre à `notionId` et `palier` (sinon l'agrégation écarterait la réponse sans bruit). Rejets, dans l'ordre :
+- `defi_id` hors grammaire ou semaine inexistante → `raison: 'defi_id_invalide'` — « pas d'occurrence fabriquée depuis `rang_local` ».
+- `niveau` absent ou hors ensemble → `raison: 'niveau_invalide'`.
+- (après `contexte_incomplet` et `identifiant_invalide`) slug ou palier du `defi_id` incohérent → `raison: 'defi_id_incoherent'`.
 
-Ce module **fait confiance** à ce qu'on lui injecte pour `classesAutorisees` (comme pour `stockage`) : il ne relit jamais `fonda/data/classes.json` lui-même. Si l'appelant (T4) y passe une liste qui diverge du vrai fichier, le contrôle reste cohérent avec la liste reçue — ce n'est pas une faille de ce module, c'est un contrat d'intégration à respecter en T4 (voir « Dette documentée » dans `AVANCEMENT.md`).
+Dans tous les cas : **aucune émission, aucune écriture** — l'élève révise, rien n'est mesuré. Le câblage de l'appelant (élève sans niveau choisi) est hors de ce module.
 
 ## `itemId`/`setId`/`notionId` : garde-fou de NATURE, pas de format métier — provenance par champ
 
@@ -158,11 +159,11 @@ Ces trois champs doivent être des identifiants techniques plausibles — chaîn
 
 | Donnée | Clé dans le blob | Portée | Pourquoi |
 |---|---|---|---|
-| Verrou (un vote) | `verrous["${JSON.stringify([defi_id, item_id])}"]` | Par **occurrence** (le `defi_id` change à chaque semaine) | Une 2ᵉ soumission du même item dans la même occurrence (rechargement, double-clic, 2 onglets) ne crée jamais de 2ᵉ événement. Un nouveau vote redevient possible à l'occurrence suivante (nouveau `defi_id`). |
+| Verrou (un vote) | `verrous["${JSON.stringify([annee, semaine, set_id, item_id])}"]` (année et semaine **numériques**, lues dans le `defi_id`, **sans le niveau**) | Par **occurrence** et par **carte** | Une 2ᵉ soumission de la même carte dans la même occurrence (rechargement, double-clic, 2 onglets, `w5`/`w05`, ou lien d'un autre niveau : l'agrégation est interniveau) ne crée jamais de 2ᵉ événement. Un nouveau vote redevient possible à l'occurrence suivante. |
 | Historique (pour `rang_local`/`dt_jours`) | `historique["${JSON.stringify([set_id, item_id])}"]` → `[{ts, defi_id}, ...]` | Par **item**, à travers les occurrences | Doit survivre au changement de `defi_id` pour que `rang_local` s'incrémente d'une occurrence à l'autre. Résout l'ambiguïté « `item_id` unique seulement à l'intérieur d'un jeu » (critique de cadrage) en élargissant la clé à `(set_id, item_id)`. |
 | File d'émission (T5 la videra) | `file` → `[event, ...]` | — | Chaque événement y est gelé (`Object.freeze`) : un réessai d'émission futur (T5) réutilisera le même objet, n'en recréera jamais un second. |
 
-Les trois cohabitent dans **un seul document JSON**, sous **une seule clé localStorage** (`fonda_evt_mesure`), écrit en **un seul `setItem()`**. Choix délibéré après critique Codex : trois clés séparées peuvent se désynchroniser si l'une des trois écritures échoue en cours de route (ex. verrou posé, mais l'écriture de la file lève une exception quota → mesure perdue silencieusement, sans que rien ne le signale). Un seul document, une seule écriture, élimine structurellement ce risque — pas de scénario où le verrou existe sans l'événement correspondant en file.
+Les trois cohabitent dans **un seul document JSON**, sous **une seule clé localStorage** (`fonda_evt_mesure_v2` ; `_v2` depuis le verrou canonique : les données à l'ancienne clé `fonda_evt_mesure` sont ignorées, jamais mélangées), écrit en **un seul `setItem()`**. Choix délibéré après critique Codex : trois clés séparées peuvent se désynchroniser si l'une des trois écritures échoue en cours de route (ex. verrou posé, mais l'écriture de la file lève une exception quota → mesure perdue silencieusement, sans que rien ne le signale). Un seul document, une seule écriture, élimine structurellement ce risque — pas de scénario où le verrou existe sans l'événement correspondant en file.
 
 Les clés composites (`(defi_id, item_id)`, `(set_id, item_id)`) utilisent `JSON.stringify([a, b])`, jamais une concaténation `a + '::' + b` : cette dernière peut faire collisionner deux couples distincts si l'un des id contient lui-même le séparateur.
 
@@ -170,11 +171,11 @@ Vérification PUIS écriture dans le **même bloc synchrone** (pas d'attente ent
 
 ## Seconde chance : aucune trace
 
-`scored !== true` → `raison: 'non_score'`, et **aucune écriture** (ni verrou, ni historique, ni file — le blob `fonda_evt_mesure` n'est même pas lu) : une relance après un « presque » ne doit laisser aucune trace mesurable, conforme à T2 (seule la 1ʳᵉ tentative est scorée).
+`scored !== true` → `raison: 'non_score'`, et **aucune écriture** (ni verrou, ni historique, ni file — le blob `fonda_evt_mesure_v2` n'est même pas lu) : une relance après un « presque » ne doit laisser aucune trace mesurable, conforme à T2 (seule la 1ʳᵉ tentative est scorée).
 
 ## `ts` : tronqué à l'heure pleine
 
-`ts` est toujours tronqué (pas arrondi au plus proche : toujours vers le bas) aux minutes/secondes à `00`, en UTC — anti-réidentification par recoupement horaire fin (grp minuscule + horaire précis + item = risque de ré-identification indirecte, relevé par la critique de cadrage). `dt_jours` est calculé en jours entiers écoulés depuis le dernier passage connu de l'historique, **jamais négatif ni `NaN`** : une horloge reculée ou une date future est bornée à `dt_jours: 0` plutôt que rejetée (l'événement reste légitime, seule la mesure de délai est dégradée).
+`ts` est toujours tronqué (pas arrondi au plus proche : toujours vers le bas) aux minutes/secondes à `00`, en UTC — anti-réidentification par recoupement horaire fin (petit effectif + horaire précis + item = risque de ré-identification indirecte, relevé par la critique de cadrage). `dt_jours` est calculé en jours entiers écoulés depuis le dernier passage connu de l'historique, **jamais négatif ni `NaN`** : une horloge reculée ou une date future est bornée à `dt_jours: 0` plutôt que rejetée (l'événement reste légitime, seule la mesure de délai est dégradée).
 
 **Cette troncature est appliquée uniquement par `soumettreTentative` (construction), PAS par `validerEvenement()` de T1** (le validateur partagé) : c'est délibéré, pas un oubli. `validerEvenement()` sert aussi à valider `fonda/fixtures/events.sample.json`, dont les horodatages synthétiques ont des minutes arbitraires (`08:12:00`, pas `08:00:00`) — lui imposer la troncature casserait la validation de cette fixture (T1). Un `ts` à la minute/seconde près reste donc *schématiquement* valide pour le validateur générique ; seule la construction T3 garantit la troncature. Verrouillé par un test : voir `evenements.test.js`.
 
@@ -196,35 +197,36 @@ Vérification PUIS écriture dans le **même bloc synchrone** (pas d'attente ent
 
 ---
 
-# `liens.js` — liens par classe + résolution de défi (T4)
+# `liens.js` — liens par niveau + résolution de défi (T4)
 
-Référence : [`docs/PRD-Box-FONDA.md`](../../docs/PRD-Box-FONDA.md) §3.3, §4, §6 ; `AGENTS.md` G1/G7. Logique pure (zéro DOM, zéro fetch) : génère, pour un défi « notion × niveau » programmé dans `calendar.json`, un lien par classe du niveau — et, à l'inverse, résout le contexte complet d'un `defi_id` ouvert par un élève. `node --test fonda/engine/liens.test.js` (18 tests).
+Référence : [`docs/PRD-Box-FONDA.md`](../../docs/PRD-Box-FONDA.md) §3.3, §4 ; [`docs/SPEC-moteur-a.md`](../../docs/SPEC-moteur-a.md) §6 ; `AGENTS.md` G1/G7. Logique pure (zéro DOM, zéro fetch) : génère, pour une semaine et un niveau, **un lien par entrée publiée** de `calendar.json` (partagé par toutes les classes du niveau) — et, à l'inverse, résout le contexte complet d'un `defi_id` ouvert par un élève. `node --test fonda/engine/liens.test.js` (24 tests).
 
 ## Un seul format de `defi_id`, une seule regex — jamais deux qui pourraient diverger
 
-`evenements.js::DEFI_ID_PATTERN` (T3) a été étendu (purement additif, 131 tests T1-T3 revérifiés inchangés) pour capturer les 4 segments (`année`, `semaine`, `grp`, `notionSlug`) via `parserDefiId()`, pas seulement le `grp`. `liens.js` réutilise cette MÊME fonction pour générer (`genererDefiId`) et pour résoudre (`resoudreContexteDefi`) — la génération et la résolution ne peuvent donc jamais diverger sur le format, puisqu'elles partagent le même code.
+`evenements.js::parserDefiId()` décompose un `defi_id` en ses 5 segments (`annee`, `semaine`, `niveau`, `notionSlug`, `palier`), ou `null` (grammaire non respectée, semaine ISO inexistante). `liens.js` réutilise cette MÊME fonction pour générer (`genererDefiId`) et pour résoudre (`resoudreContexteDefi`) — la génération et la résolution ne peuvent donc jamais diverger sur le format, puisqu'elles partagent le même code.
 
 ## Génération (page niveau) vs résolution (lien élève)
 
 ```js
 const { genererLiensNiveau, resoudreContexteDefi } = require('./liens.js');
 
-// Page niveau : décline un lien par classe du niveau, pour chaque entrée programmée
-genererLiensNiveau({ niveau: '6e', annee: '2026', semaine: '41', entreesNiveau, classesAutorisees });
-// → [{ grp: '601', notionId, palier, setId, defiId }, { grp: '602', ... }, ...]
+// Page niveau : un lien par entrée publiée ; annee = année ISO de la semaine
+const annee = anneeIsoDeLaSemaine(semaine.du); // '2029-12-31' -> '2030' (2030-W01)
+genererLiensNiveau({ niveau: '6e', annee, semaine: '41', entreesNiveau });
+// → [{ niveau: '6e', notionId, palier, setId, defiId: 'defi_2026-w41_6e_<slug>_<palier>' }, ...]
 
-// Lien élève : grp HÉRITÉ du defi_id, jamais redemandé
-resoudreContexteDefi({ defiId, calendrier, classesAutorisees });
-// → { valide: true, grp, notionId, palier, setId } | { valide: false }
+// Lien élève : niveau lu dans le token du defi_id, jamais redemandé
+resoudreContexteDefi({ defiId, calendrier });
+// → { valide: true, niveau, notionId, palier, setId } | { valide: false }
 ```
 
-`resoudreContexteDefi` ne retourne `valide: true` que si **tout** correspond à une entrée réelle de `calendar.json` : grp dans `classes.json`, semaine présente dans le calendrier, et une entrée de ce niveau dont le slug de `notion_id` correspond exactement à celui du `defi_id`. Tout le reste (`defi_id` malformé, semaine expirée/absente, faute de frappe dans le slug, grp hors roster, calendrier vide) → `valide: false`, sans exception — c'est le signal pour la page de basculer en mode entraînement.
+`genererDefiId` contrôle les types de ses arguments et renvoie `null` (jamais d'exception, jamais de `_undefined_`) s'ils ne donnent pas un `defi_id` valide ; l'entrée est alors sautée. `resoudreContexteDefi` ne retourne `valide: true` que si **tout** correspond à une entrée réelle de `calendar.json` : semaine de même numéro **et de même année ISO** (un lien d'une autre année est refusé, SPEC §6), entrée publiée concernant ce niveau (par `niveau_cible` ou par `bande`), même slug et même palier ; une résolution **ambiguë** (deux notions de même slug, ou deux lots pour la même case) est refusée plutôt que d'ouvrir la première. La résolution ne lit que la **première** semaine de même numéro et de même année : elle s'appuie sur la garantie de `validerCalendrier` (`iso_week` uniques), sans revérifier. Tout le reste (`defi_id` malformé ou à l'ancien format par classe, autre année, semaine absente, faute de frappe, palier ou niveau sans entrée, calendrier vide) → `valide: false`, sans exception — c'est le signal pour la page de basculer en mode entraînement.
 
 ## `fonda/page/bootstrap.js` — la couche DOM (non testée en Node, smoke-test requis)
 
-Chargé **uniquement** quand `?fonda=1` (injection dynamique depuis `js/app.js::initFonda()`, jamais de `<script>` statique — zéro requête en plus flag OFF, vérifié par `fonda/page/non-regression.test.js`). Fait le fetch des 3 JSON (`classes`, `referentiel`, `calendar`) et le rendu DOM pour deux vues :
-- **Page niveau** (`?fonda=1&page=niveau&niveau=6e[&semaine=2026-w41]`) : liste, par classe du niveau, le lien du défi de la semaine + un bouton **Copier** (pas de QR en T4, voir dette ci-dessous).
-- **Lien élève** (`?fonda=1&defi=...`) : résout le contexte via `liens.js`. Si invalide → message d'entraînement (testé : `fonda/page/bootstrap.test.js`, 9 cas incluant defi expiré/malformé/hors roster/calendrier vide — jamais d'exception, jamais de page blanche). Si valide → `lancerDefi(contexte)`, le point de branchement vers T2/T3 (voir dette T6 ci-dessous).
+Chargé **uniquement** quand `?fonda=1` (injection dynamique depuis `js/app.js::initFonda()`, jamais de `<script>` statique — zéro requête en plus flag OFF, vérifié par `fonda/page/non-regression.test.js`). Fait le fetch des JSON (`referentiel`, `calendar`, catalogue ; plus `classes.json`) et le rendu DOM pour deux vues :
+- **Page niveau** (`?fonda=1&page=niveau&niveau=6e[&semaine=41]`) : un lien par défi publié de la semaine (libellé notion + palier, aucun numéro de classe), partagé par toutes les classes du niveau, + un bouton **Copier** (pas de QR en T4, voir dette ci-dessous).
+- **Lien élève** (`?fonda=1&defi=...`) : résout le contexte via `liens.js`. Si invalide → message d'entraînement (testé : `fonda/page/bootstrap.test.js`, cas incluant defi expiré/malformé/ancien format/autre année/calendrier vide — jamais d'exception, jamais de page blanche). Si valide → `lancerDefi(contexte)`, le point de branchement vers T2/T3 (voir dette T6 ci-dessous).
 
 Ce fichier fait du DOM/fetch réel : **non couvert par `node --test`** (pas de navigateur ici) au-delà de ce qui est testé via DOM/fetch factices dans `bootstrap.test.js`. Toute la décision (génération, résolution, format) est dans `liens.js`, testée ; `bootstrap.js` ne fait que l'exécuter et afficher. **À smoke-tester manuellement dans un vrai navigateur avant tout usage réel.**
 
@@ -258,7 +260,7 @@ await viderFileEvenements({
 ## Garanties
 
 - **Corps strictement limité aux 11 champs** : reconstruit champ par champ depuis l'événement en file (jamais par spread) — même si l'événement stocké contenait un champ étranger (corruption), il ne peut pas apparaître dans la requête. Revalidé par `validerEvenement()` de T1 juste avant l'envoi (défense en profondeur) ; un événement devenu invalide n'est jamais envoyé mais **ne bloque pas** les suivants (comptabilisé séparément : `invalides`, distinct de `echecs`).
-- **Contrôle de FORME, pas seulement de noms de champs** (`evenements.js::formeEvenementPlausible`, ajouté suite critique Codex) : la liste blanche protège les 11 clés, mais ne dit rien sur le *contenu*. Avant envoi, vérifie en plus que `grp` est bien 3 chiffres et cohérent avec le grp encodé dans `defi_id`, que `notion_id` respecte le pattern référentiel, que `set_id`/`item_id` ne contiennent pas de texte libre (ex. une métadonnée glissée comme `"IP=…; device=…"`), et que `ts` est bien tronqué à l'heure — défense contre une file locale altérée (devtools) ou, côté serveur, un appel direct au webhook qui contournerait entièrement `soumettreTentative`. Mêmes règles **dupliquées** dans `n8n/fonda-collecte/box-fonda-events.json` (le Code node ne peut pas `require()` ce fichier) : les deux doivent rester synchronisées si le format `defi_id`/`notion_id` évolue.
+- **Contrôle de FORME, pas seulement de noms de champs** (`evenements.js::formeEvenementPlausible`, ajouté suite critique Codex) : la liste blanche protège les 11 clés, mais ne dit rien sur le *contenu*. Avant envoi, vérifie en plus que `niveau` ∈ {6e, 5e, 4e, 3e}, que `defi_id` suit la grammaire cible et est cohérent en slug/palier avec `notion_id`/`palier` (jamais en niveau : 1b = B), que `notion_id` respecte le pattern référentiel, que `set_id`/`item_id` ne contiennent pas de texte libre (ex. une métadonnée glissée comme `"IP=…; device=…"`), et que `ts` est bien tronqué à l'heure — défense contre une file locale altérée (devtools) ou, côté serveur, un appel direct au webhook qui contournerait entièrement `soumettreTentative`. Mêmes règles **dupliquées** dans `n8n/fonda-collecte/box-fonda-events.json` (le Code node ne peut pas `require()` ce fichier) : les deux doivent rester synchronisées si le format `defi_id`/`notion_id` évolue.
 - **Retrait de la file UNIQUEMENT sur succès confirmé** (`envoyer` résout à `true`) : un échec réseau, une exception, ou une réponse négative laissent l'événement strictement inchangé en file — le prochain appel renvoie **le même objet** (même `ts`), jamais une reconstruction. Un échec sur un événement n'empêche pas les suivants d'être tentés dans le même passage.
 - **Mode dégradé si `webhookUrl` absent** : aucune tentative, aucune exception, la file s'accumule localement — ne bloque jamais la révision de l'élève.
 - **Jamais d'exception propagée** (stockage indisponible, JSON corrompu, `envoyer` qui lève) — cohérent avec `evenements.js`.

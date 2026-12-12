@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "last_updated": "2026-10-27",
+  "last_updated": "2026-12-08",
   "annee_scolaire": "2026-2027",
   "zone": "B",
   "source_vacances": "data.education.gouv.fr, jeu « fr-en-calendrier-scolaire » (Lille, zone B, 2026-2027), consulté le 2026-10-27",
@@ -55,7 +55,13 @@
       "libelle": "Noël → hiver",
       "du": "2027-01-04",
       "au": "2027-02-19",
-      "bandes": {}
+      "bandes": {
+        "c4-milieu": {
+          "genere": false,
+          "bilan": "",
+          "justification": "Pilote P3 c4-milieu : roulement activé — le Moteur A compose chaque semaine (1 français + 1 maths, priorité au référentiel). Paliers promus sur la maîtrise mesurée ; lots nF en réserve au catalogue."
+        }
+      }
     },
     {
       "id": "P4",
@@ -120,7 +126,8 @@
             "valeur": "rouge",
             "source": "priorite_initiale"
           },
-          "statut": "planifie"
+          "statut": "publie",
+          "set_id": "set_fonda_resolution-problemes_nI_02"
         },
         {
           "notion_id": "fr.inference-implicite",
@@ -131,7 +138,8 @@
             "valeur": "rouge",
             "source": "priorite_initiale"
           },
-          "statut": "planifie"
+          "statut": "publie",
+          "set_id": "set_fonda_inference-implicite_nI_02"
         }
       ]
     },
@@ -150,18 +158,8 @@
             "valeur": "ambre",
             "source": "priorite_initiale"
           },
-          "statut": "planifie"
-        },
-        {
-          "notion_id": "fr.changer-representation",
-          "matiere": "français",
-          "palier": "nI",
-          "bande": "c4-milieu",
-          "difficulte": {
-            "valeur": "rouge",
-            "source": "priorite_initiale"
-          },
-          "statut": "planifie"
+          "statut": "publie",
+          "set_id": "set_fonda_proportionnalite_nI_02"
         }
       ]
     },
@@ -192,7 +190,8 @@
             "valeur": "ambre",
             "source": "priorite_initiale"
           },
-          "statut": "planifie"
+          "statut": "publie",
+          "set_id": "set_fonda_phrase-orthographe_nI_01"
         }
       ]
     },
@@ -203,17 +202,6 @@
       "periode_id": "P2",
       "entrees": [
         {
-          "notion_id": "maths.comprendre-document",
-          "matiere": "maths",
-          "palier": "nI",
-          "bande": "c4-milieu",
-          "difficulte": {
-            "valeur": "ambre",
-            "source": "priorite_initiale"
-          },
-          "statut": "planifie"
-        },
-        {
           "notion_id": "fr.sens-mot-inconnu",
           "matiere": "français",
           "palier": "nI",
@@ -222,7 +210,8 @@
             "valeur": "ambre",
             "source": "priorite_initiale"
           },
-          "statut": "planifie"
+          "statut": "publie",
+          "set_id": "set_fonda_sens-mot-inconnu_nI_02"
         }
       ]
     },
@@ -241,7 +230,8 @@
             "valeur": "rouge",
             "source": "priorite_initiale"
           },
-          "statut": "planifie"
+          "statut": "publie",
+          "set_id": "set_fonda_resolution-problemes_nI_02"
         },
         {
           "notion_id": "fr.lexique",
@@ -252,7 +242,8 @@
             "valeur": "vert",
             "source": "priorite_initiale"
           },
-          "statut": "planifie"
+          "statut": "publie",
+          "set_id": "set_fonda_lexique_nI_02"
         }
       ]
     },

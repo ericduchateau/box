@@ -8,14 +8,15 @@
 // ne lit JAMAIS localStorage lui-même en dur : le stockage est INJECTÉ en paramètre
 // (`stockage`, duck-type { getItem, setItem }), pour rester testable et pour que
 // l'appelant (T4) contrôle explicitement quel store est utilisé (window.localStorage
-// en prod). De même, `classesAutorisees` (contenu de fonda/data/classes.json) et le
-// contexte du défi (defiId/setId/notionId/palier) sont fournis par l'appelant — ce
-// module ne les invente ni ne les devine.
+// en prod). De même, le `niveau` (sélecteur du socle) et le contexte du défi
+// (defiId/setId/notionId/palier) sont fournis par l'appelant — ce module ne les
+// invente ni ne les devine.
 //
 // Garde-fous G2/G3 (non négociables) :
-//   - `grp` est EXCLUSIVEMENT lu depuis `defi_id` (lui-même construit par le prof au
-//     lancement du défi, cf. T4) — jamais saisi par l'élève, jamais dérivé d'un nom,
-//     d'un identifiant, d'une IP ou d'un historique.
+//   - `niveau` ∈ {6e, 5e, 4e, 3e} (ensemble FIXE, jamais un roster de classes) vient de
+//     l'APPELANT, pas du `defi_id` (docs/SPEC-moteur-a.md §6, décision 1b = B : le
+//     segment niveau du defi_id est une métadonnée ; un désaccord avec le niveau de
+//     l'événement n'invalide pas la réponse). Jamais un élève, jamais une classe.
 //   - L'événement construit contient EXACTEMENT les 11 champs du schéma §3.2, jamais
 //     plus : même si l'appelant passe des paramètres étrangers (ex. un nom d'élève par
 //     erreur), ils ne peuvent pas fuiter car l'événement est reconstruit champ par
@@ -36,13 +37,13 @@
 //     qu'on vient de refuser.
 //
 // Verrou "un vote" + historique + file : un SEUL blob JSON, sous une seule clé de
-// stockage (`fonda_evt_mesure`), écrit en un seul `setItem()`. Choix délibéré après
+// stockage (`fonda_evt_mesure_v2`), écrit en un seul `setItem()`. Choix délibéré après
 // critique Codex : trois clés séparées (verrou/historique/file) peuvent se désynchroniser
 // si l'une des trois écritures échoue (verrou posé mais rien en file = mesure perdue
 // silencieusement) — un seul document, une seule écriture, élimine structurellement ce
 // risque (pas de transaction partielle possible). Les clés composites (verrou par
-// `(defiId, itemId)`, historique par `(setId, itemId)`) utilisent `JSON.stringify([a,
-// b])`, jamais une concaténation `a + '::' + b` : un simple "::" dans un id aurait pu
+// `(année, semaine, setId, itemId)` canonique, historique par `(setId, itemId)`) utilisent
+// `JSON.stringify([...])`, jamais une concaténation `a + '::' + b` : un simple "::" dans un id aurait pu
 // faire collisionner deux couples distincts.
 //
 // Vérification PUIS écriture dans un même bloc synchrone (pas d'attente entre les
@@ -65,14 +66,16 @@
 
 const CTX_VALUES = new Set(['df', 'maison', 'classe']);
 
-// defi_{annee}-w{semaine}_{grp 3 chiffres}_{notion-slug} — ex. defi_2026-w41_601_fractions.
-// Le grp est TOUJOURS exactement 3 chiffres (format canonique de classes.json) : une
-// forme "6e4" ou "abc" ne matche pas ce pattern et rend le defi_id lui-même invalide,
-// distinct du cas "grp bien formé mais absent du roster" (géré séparément). 4 groupes
-// capturés (pas seulement le grp) : T4 (fonda/engine/liens.js) doit pouvoir RÉSOUDRE
-// un defi_id (retrouver année/semaine/slug) en plus de l'émettre — une seule regex,
-// source unique de vérité pour le format, jamais dupliquée ailleurs.
-const DEFI_ID_PATTERN = /^defi_(\d{4})-w(\d{1,2})_([0-9]{3})_([a-z0-9-]+)$/;
+// Grammaire cible du defi_id (docs/SPEC-moteur-a.md §6, figée le 2026-11-26) :
+// defi_{annee}-w{semaine}_{niveau}_{notion-slug}_{palier} — ex.
+// defi_2026-w41_6e_resolution-problemes_nI. Même motif que DEFI de
+// fonda/engine/agregation.js (qui ne peut pas require() ce module) : à garder identiques.
+// liens.js réutilise parserDefiId pour générer ET résoudre : une seule source du format
+// côté page.
+const DEFI_ID_PATTERN = /^defi_(\d{4})-w(\d{1,2})_(6e|5e|4e|3e)_([a-z0-9-]+)_(nI|nF)$/;
+
+// Ensemble FIXE des niveaux (remplace le roster de classes : plus de classes.json).
+const NIVEAUX = Object.freeze(['6e', '5e', '4e', '3e']);
 
 // Garde-fou de NATURE (pas de format métier) sur un identifiant technique : chaîne
 // non vide, bornée en longueur, sans espace ni caractère de texte libre. N'affirme
@@ -86,7 +89,29 @@ function estIdentifiantPlausible(valeur) {
 
 // Pattern référentiel de T1 (fonda/data/README.md) : {fr|maths}.{slug-kebab}.
 const NOTION_ID_PATTERN = /^(fr|maths)\.[a-z0-9-]+$/;
-const GRP_PATTERN = /^[0-9]{3}$/;
+
+function niveauEstValide(niveau) {
+  return typeof niveau === 'string' && NIVEAUX.includes(niveau);
+}
+
+// Nombre de semaines ISO de l'année a (52 ou 53) : 53 ssi le 1er janvier est un jeudi,
+// ou un mercredi d'une année bissextile. Même critère que lundiIso de agregation.js
+// (une semaine inexistante y est invalide) : un defi_id w53 d'une année à 52 semaines,
+// ou w0, n'est jamais émis.
+function semainesIsoDansAnnee(a) {
+  const jour1erJanvier = new Date(Date.UTC(a, 0, 1)).getUTCDay(); // 0 = dimanche
+  const bissextile = (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0;
+  return jour1erJanvier === 4 || (bissextile && jour1erJanvier === 3) ? 53 : 52;
+}
+
+// Le slug du defi_id et son palier doivent correspondre au notion_id et au palier du
+// contexte (sinon l'agrégation écarterait la réponse sans bruit). Le niveau est EXCLU
+// (décision 1b = B).
+function defiCoherent(parse, notionId, palier) {
+  return typeof notionId === 'string'
+    && parse.notionSlug === notionId.slice(notionId.indexOf('.') + 1)
+    && parse.palier === palier;
+}
 
 function tsEstTronqueALHeure(ts) {
   if (typeof ts !== 'string') return false;
@@ -99,8 +124,8 @@ function tsEstTronqueALHeure(ts) {
  * Contrôle de FORME d'un événement déjà construit — défense en profondeur pour T5
  * (émission réseau), au-delà de la liste blanche des 11 champs (validerEvenement de
  * T1) : vérifie que le CONTENU de chaque champ ressemble à ce que soumettreTentative
- * produit réellement — grp à 3 chiffres, defi_id du bon format ET cohérent avec ce
- * grp, notion_id du pattern référentiel, identifiants techniques sans texte libre,
+ * produit réellement — niveau ∈ {6e,5e,4e,3e}, defi_id de la grammaire cible ET
+ * cohérent en slug/palier (pas en niveau, 1b = B), notion_id du pattern référentiel, identifiants techniques sans texte libre,
  * ts tronqué à l'heure. Protège contre une file locale altérée (devtools) ou un appel
  * direct au webhook qui contournerait soumettreTentative — PAS contre un identifiant
  * qui respecte la forme attendue mais n'existe pas réellement (ex. un item_id à
@@ -109,37 +134,33 @@ function tsEstTronqueALHeure(ts) {
  */
 function formeEvenementPlausible(event) {
   const e = event || {};
-  if (!GRP_PATTERN.test(e.grp)) return false;
+  if (!niveauEstValide(e.niveau)) return false;
   const parse = parserDefiId(e.defi_id);
-  if (!parse || parse.grp !== e.grp) return false;
+  if (!parse) return false;
   if (!NOTION_ID_PATTERN.test(e.notion_id)) return false;
+  // Niveau du defi_id jamais comparé à e.niveau (1b = B) ; slug et palier, si.
+  if (!defiCoherent(parse, e.notion_id, e.palier)) return false;
   if (!estIdentifiantPlausible(e.set_id)) return false;
   if (!estIdentifiantPlausible(e.item_id)) return false;
   if (!tsEstTronqueALHeure(e.ts)) return false;
   return true;
 }
 
-const CLE_MESURE = 'fonda_evt_mesure';
+// _v2 : le schéma du verrou a changé (clé canonique sans le niveau, SPEC-moteur-a §6). Les
+// données éventuelles à l'ancienne clé `fonda_evt_mesure` sont IGNORÉES, jamais mélangées.
+const CLE_MESURE = 'fonda_evt_mesure_v2';
 
-// Décompose un defi_id en ses 4 segments, ou null si la forme ne correspond pas.
-// Utilisé par T3 (extraireGrpDepuisDefiId, ci-dessous) ET par T4 (fonda/engine/liens.js,
-// qui doit retrouver année/semaine/slug pour résoudre un lien élève) — un seul endroit
-// qui connaît le format, jamais deux regex qui pourraient diverger.
+// Décompose un defi_id en ses 5 segments, ou null si la forme ne correspond pas ou si
+// la semaine n'existe pas dans l'année ISO (w0, w54+, w53 d'une année à 52 semaines).
+// Utilisé ici ET par fonda/engine/liens.js (génération et résolution d'un lien) — un
+// seul endroit qui connaît le format côté page.
 function parserDefiId(defiId) {
   if (typeof defiId !== 'string') return null;
   const m = defiId.match(DEFI_ID_PATTERN);
   if (!m) return null;
-  return { annee: m[1], semaine: m[2], grp: m[3], notionSlug: m[4] };
-}
-
-function extraireGrpDepuisDefiId(defiId) {
-  const parse = parserDefiId(defiId);
-  return parse ? parse.grp : null;
-}
-
-function grpEstAutorise(grp, classesAutorisees) {
-  const classes = classesAutorisees instanceof Set ? classesAutorisees : new Set(classesAutorisees || []);
-  return typeof grp === 'string' && classes.has(grp);
+  const semaine = Number(m[2]);
+  if (semaine < 1 || semaine > semainesIsoDansAnnee(Number(m[1]))) return null;
+  return { annee: m[1], semaine: m[2], niveau: m[3], notionSlug: m[4], palier: m[5] };
 }
 
 function ctxEstValide(ctx) {
@@ -186,13 +207,23 @@ function lireMesure(stockage) {
   return data;
 }
 
-// Identité d'un événement en file, pour le retirer sans ambiguïté — (defi_id, item_id)
-// est déjà la clé du verrou (T3) : au plus un événement scellé par couple, donc
-// suffisante pour identifier une entrée de la file sans dépendre de l'égalité profonde
-// de l'objet entier (qui échouerait si l'appelant reconstruit l'événement plutôt que
-// de réutiliser la référence).
+// Clé CANONIQUE du verrou « un vote » : (année, semaine NUMÉRIQUE, set_id, item_id),
+// SANS le niveau. « w5 » et « w05 » désignent la même occurrence, et rebasculer d'un lien
+// 6e à un lien 5e pour la même carte ne rouvre pas le vote : l'agrégation compte par
+// (notion, palier) interniveau et par carte (set_id, item_id). Un defi_id illisible
+// (file altérée) garde une clé brute distincte, jamais confondue avec une canonique.
+function cleVerrou(defiId, setId, itemId) {
+  const parse = parserDefiId(defiId);
+  return parse
+    ? JSON.stringify([Number(parse.annee), Number(parse.semaine), setId, itemId])
+    : JSON.stringify(['brut', defiId, setId, itemId]);
+}
+
+// Identité d'un événement en file, pour le retirer sans ambiguïté — la clé du verrou :
+// au plus un événement scellé par clé, donc suffisante pour identifier une entrée de la
+// file sans dépendre de l'égalité profonde de l'objet entier.
 function identifiantFile(event) {
-  return cleComposite(event && event.defi_id, event && event.item_id);
+  return cleVerrou(event && event.defi_id, event && event.set_id, event && event.item_id);
 }
 
 // Lecture SEULE de la file (T5 : l'émetteur doit pouvoir lire sans connaître la forme
@@ -225,7 +256,8 @@ function retirerDeFile(stockage, eventsEnvoyes) {
  * mesure Box-FONDA pour une tentative, si et seulement si elle est éligible.
  *
  * @param {object} p
- * @param {string} p.defiId - identité du défi, encode le grp (ex. "defi_2026-w41_601_fractions")
+ * @param {string} p.defiId - identité du défi (ex. "defi_2026-w41_6e_resolution-problemes_nI")
+ * @param {string} p.niveau - "6e"|"5e"|"4e"|"3e", sélecteur du socle (appelant) ; fait foi
  * @param {string} p.itemId - identité de la carte, portée du verrou avec defiId
  * @param {string} p.setId - identité du jeu, portée de l'historique avec itemId
  * @param {string} p.notionId - fourni par l'appelant, jamais deviné
@@ -233,16 +265,14 @@ function retirerDeFile(stockage, eventsEnvoyes) {
  * @param {string} p.ctx - "df" | "maison" | "classe"
  * @param {boolean} p.reussite - résultat scoré (T2 : compteCommeReussite(...))
  * @param {boolean} p.scored - T2 : true UNIQUEMENT pour la 1ère tentative
- * @param {Set<string>|string[]} p.classesAutorisees - contenu de fonda/data/classes.json
  * @param {Set<string>|string[]} [p.notionIdsConnus] - notion_id valides (referentiel.json) ; si omis, la vérification contre le référentiel est un no-op
  * @param {{getItem:Function,setItem:Function}} p.stockage - ex. window.localStorage, injecté (jamais lu en dur)
  * @param {() => Date} p.maintenant - horloge injectée (testabilité)
  * @returns {{ emis:true, event:object } | { emis:false, raison:string }}
  */
 function soumettreTentative({
-  defiId, itemId, setId, notionId, palier, ctx,
+  defiId, niveau, itemId, setId, notionId, palier, ctx,
   reussite, scored,
-  classesAutorisees,
   notionIdsConnus,
   stockage,
   maintenant,
@@ -257,12 +287,13 @@ function soumettreTentative({
     return { emis: false, raison: 'contexte_invalide' };
   }
 
-  const grp = extraireGrpDepuisDefiId(defiId);
-  if (grp === null) {
+  const parse = parserDefiId(defiId);
+  if (parse === null) {
     return { emis: false, raison: 'defi_id_invalide' };
   }
-  if (!grpEstAutorise(grp, classesAutorisees)) {
-    return { emis: false, raison: 'grp_non_autorise' };
+  // Le niveau vient de l'appelant (sélecteur), jamais du defi_id (1b = B).
+  if (!niveauEstValide(niveau)) {
+    return { emis: false, raison: 'niveau_invalide' };
   }
 
   if (!itemId || !setId || !notionId || !palier) {
@@ -273,6 +304,9 @@ function soumettreTentative({
   // référentiel — garanti en amont par T1/T6, pas le rôle de ce module.
   if (!estIdentifiantPlausible(itemId) || !estIdentifiantPlausible(setId) || !estIdentifiantPlausible(notionId)) {
     return { emis: false, raison: 'identifiant_invalide' };
+  }
+  if (!defiCoherent(parse, notionId, palier)) {
+    return { emis: false, raison: 'defi_id_incoherent' };
   }
 
   if (!stockage || typeof stockage.getItem !== 'function' || typeof stockage.setItem !== 'function') {
@@ -289,8 +323,8 @@ function soumettreTentative({
     return { emis: false, raison: 'stockage_corrompu' };
   }
 
-  const cleVerrou = cleComposite(defiId, itemId);
-  if (mesure.verrous[cleVerrou]) {
+  const clePoseVerrou = cleVerrou(defiId, setId, itemId);
+  if (mesure.verrous[clePoseVerrou]) {
     return { emis: false, raison: 'deja_vote' };
   }
 
@@ -319,7 +353,7 @@ function soumettreTentative({
 
   const event = {
     ts: ts.toISOString(),
-    grp,
+    niveau,
     defi_id: defiId,
     notion_id: notionId,
     palier,
@@ -340,7 +374,7 @@ function soumettreTentative({
   const eventScelle = Object.freeze({ ...event });
 
   const nouvelleMesure = {
-    verrous: { ...mesure.verrous, [cleVerrou]: true },
+    verrous: { ...mesure.verrous, [clePoseVerrou]: true },
     historique: { ...mesure.historique, [cleHistorique]: [...passages, { ts: event.ts, defi_id: defiId }] },
     file: [...mesure.file, eventScelle],
   };
@@ -358,9 +392,9 @@ function soumettreTentative({
 
 return {
   soumettreTentative,
-  extraireGrpDepuisDefiId,
   parserDefiId,
-  grpEstAutorise,
+  niveauEstValide,
+  NIVEAUX,
   ctxEstValide,
   lireFile,
   retirerDeFile,

@@ -19,9 +19,11 @@ Ce workflow ne touche à aucun des 9 workflows existants : nouveau chemin de web
 **1. Créer le Google Sheet BOX-FONDA**
 Un nouveau Sheet, avec une feuille nommée `Evenements` et ces 12 en-têtes en ligne 1, dans cet ordre exact :
 ```
-ts | grp | defi_id | notion_id | palier | set_id | item_id | result | ctx | rang_local | dt_jours | recu_serveur_ts
+ts | niveau | defi_id | notion_id | palier | set_id | item_id | result | ctx | rang_local | dt_jours | recu_serveur_ts
 ```
 (Les 11 premières colonnes = schéma PRD §3.2. La 12ᵉ = horodatage serveur, voir ci-dessus.)
+
+**Migration `grp` → `niveau` (sous-étape a de la mise en service, `docs/SPEC-moteur-a.md` §6)** : si le Sheet existe déjà avec l'en-tête `grp`, renommer cette colonne en `niveau` **avant** d'importer la nouvelle version du workflow (geste d'Éric). Le workflow refuse désormais tout corps portant `grp` ou un `defi_id` à l'ancien format par classe ; il exige un `defi_id` de la grammaire cible, cohérent en slug et palier avec `notion_id`/`palier`, **jamais** en niveau (décision 1b = B : un désaccord de niveau n'est pas un rejet).
 
 **2. Importer le JSON**
 Dans n8n : *Workflows → Add workflow → Import from File* → sélectionner `n8n/fonda-collecte/box-fonda-events.json`. Le workflow importé est **inactif** (`active: false`) — c'est l'état attendu, ne pas l'activer à cette étape.
@@ -29,14 +31,20 @@ Dans n8n : *Workflows → Add workflow → Import from File* → sélectionner `
 **3. Renseigner la configuration**
 Deux choses à régler dans le workflow importé, chacune marquée `CONFIGURER` dans ses notes :
 - Node **Config** : renseigner `sheet_id` (l'ID du Sheet créé à l'étape 1, dans son URL entre `/d/` et `/edit`). C'est le **seul** endroit où l'ID est saisi — le node Google Sheets le relit via une expression (`{{ $('Config').item.json.sheet_id }}`), jamais en dur ailleurs.
-- Node **Ajouter ligne Sheet** : attacher un credential Google Sheets OAuth2 (à créer si tu n'en as pas déjà un — distinct du credential Google Drive utilisé par les autres workflows BOX, même si c'est le même compte Google).
+- Node **Ajouter ligne Sheet** : *Authentication* = **Service Account** (déjà réglé dans le JSON). Credential à créer une fois, de type **Google Service Account API** :
+  1. dans le projet Google Cloud, activer **Google Sheets API**, puis créer un **compte de service** (IAM et administration → Comptes de service) ;
+  2. sur ce compte de service, générer une **clé JSON** (onglet Clés → Ajouter une clé) ;
+  3. **partager le Sheet BOX-FONDA** avec le `client_email` du compte de service, en **Éditeur** (sans ce partage, l'ajout de ligne est refusé) ;
+  4. dans n8n, credential « Google Service Account API » : coller `client_email` et `private_key` de la clé JSON, puis l'attacher au node.
+  La clé vit **uniquement dans n8n** : jamais dans le dépôt (public), jamais transmise à une IA ; supprimer le fichier JSON téléchargé une fois collé. Un compte de service n'expire pas et ne demande ni écran de consentement ni publication d'application.
+  Les 12 colonnes sont **déjà déclarées dans le JSON** (`columns.schema`) : rien à ajouter à la main ; sans ce schéma, le node Google Sheets v4.5 échoue à l'exécution (`Could not get parameter`, corrigé le 2026-12-07).
 - Vérifier aussi `allowedOrigins` sur le node **Webhook POST** et les en-têtes `Access-Control-Allow-Origin` des 3 nodes de réponse : actuellement `https://ericduchateau.github.io` — à ajuster si l'URL réelle de la page diffère.
 
 **4. Tester en exécution manuelle**
 Dans n8n, ouvrir le workflow puis *Test workflow* (bouton en haut), avec un événement **factice** envoyé en POST sur l'URL de test du webhook (affichée par n8n pendant le test), par exemple :
 ```json
 {
-  "ts": "2026-10-05T10:00:00Z", "grp": "601", "defi_id": "defi_2026-w41_601_fractions",
+  "ts": "2026-10-05T10:00:00Z", "niveau": "6e", "defi_id": "defi_2026-w41_6e_resolution-problemes_nI",
   "notion_id": "maths.resolution-problemes", "palier": "nI", "set_id": "box_fonda_test01",
   "item_id": "it01", "result": 1, "ctx": "classe", "rang_local": 1, "dt_jours": null
 }

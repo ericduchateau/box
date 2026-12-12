@@ -48,7 +48,7 @@ function construireCorps(event) {
   const e = event || {};
   return {
     ts: e.ts,
-    grp: e.grp,
+    niveau: e.niveau,
     defi_id: e.defi_id,
     notion_id: e.notion_id,
     palier: e.palier,
@@ -89,8 +89,9 @@ async function viderFileEvenements({ stockage, webhookUrl, envoyer }) {
     const corps = construireCorps(event);
 
     const validation = validerEvenement(corps, [corps.notion_id]);
-    // Au-delà de la liste blanche des 11 champs : contrôle de FORME (grp à 3 chiffres
-    // cohérent avec defi_id, notion_id du pattern référentiel, identifiants sans texte
+    // Au-delà de la liste blanche des 11 champs : contrôle de FORME (niveau ∈ 6e–3e,
+    // defi_id de la grammaire cible cohérent en slug/palier — jamais en niveau, 1b = B —,
+    // notion_id du pattern référentiel, identifiants sans texte
     // libre, ts tronqué à l'heure) — défense en profondeur contre une file altérée ou
     // un appel direct au webhook qui contournerait soumettreTentative (T3).
     if (!validation.valide || !formeEvenementPlausible(corps)) {
