@@ -1,14 +1,207 @@
 {
   "version": 1,
-  "last_updated": "",
+  "last_updated": "2027-02-16",
   "par_groupe": [],
   "agrege_etablissement": {
     "adoption": {
-      "n_profs": 0,
+      "n_profs": null,
       "n_matieres": 0,
-      "n_jeux": 0,
+      "n_jeux": null,
       "n_revisions": 0
     },
-    "delta_par_notion": []
+    "delta_par_notion": [
+      {
+        "notion_id": "fr.changer-representation",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.changer-representation",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.comprendre-consigne",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.comprendre-consigne",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.inference-implicite",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.inference-implicite",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.lexique",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.lexique",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.phrase-orthographe",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.phrase-orthographe",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.sens-mot-inconnu",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "fr.sens-mot-inconnu",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.comprendre-document",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.comprendre-document",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.geometrie",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.geometrie",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.grandeurs-mesures",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.grandeurs-mesures",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.nombres-fractions-relatifs",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.nombres-fractions-relatifs",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.proportionnalite",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.proportionnalite",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.resolution-problemes",
+        "palier": "nI",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      },
+      {
+        "notion_id": "maths.resolution-problemes",
+        "palier": "nF",
+        "occurrence_courante": null,
+        "occurrence_precedente": null,
+        "items_communs": 0,
+        "delta": null
+      }
+    ]
   }
 }

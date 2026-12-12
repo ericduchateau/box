@@ -1,5 +1,114 @@
 {
   "version": 1,
-  "last_updated": "",
-  "notions": []
+  "last_updated": "2027-02-16",
+  "notions": [
+    {
+      "notion_id": "fr.changer-representation",
+      "a_des_fiches": false,
+      "n_fiches": 0,
+      "derniere_passation": null,
+      "couleur": "rouge",
+      "statut": "hors_format",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "fr.comprendre-consigne",
+      "a_des_fiches": true,
+      "n_fiches": 15,
+      "derniere_passation": null,
+      "couleur": "rouge",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "fr.inference-implicite",
+      "a_des_fiches": true,
+      "n_fiches": 18,
+      "derniere_passation": null,
+      "couleur": "rouge",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "fr.lexique",
+      "a_des_fiches": true,
+      "n_fiches": 12,
+      "derniere_passation": null,
+      "couleur": "vert",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "fr.phrase-orthographe",
+      "a_des_fiches": true,
+      "n_fiches": 11,
+      "derniere_passation": null,
+      "couleur": "ambre",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "fr.sens-mot-inconnu",
+      "a_des_fiches": true,
+      "n_fiches": 6,
+      "derniere_passation": null,
+      "couleur": "ambre",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "maths.comprendre-document",
+      "a_des_fiches": false,
+      "n_fiches": 0,
+      "derniere_passation": null,
+      "couleur": "ambre",
+      "statut": "hors_format",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "maths.geometrie",
+      "a_des_fiches": false,
+      "n_fiches": 0,
+      "derniere_passation": null,
+      "couleur": "rouge",
+      "statut": "hors_format",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "maths.grandeurs-mesures",
+      "a_des_fiches": true,
+      "n_fiches": 18,
+      "derniere_passation": null,
+      "couleur": "rouge",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "maths.nombres-fractions-relatifs",
+      "a_des_fiches": true,
+      "n_fiches": 10,
+      "derniere_passation": null,
+      "couleur": "ambre",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "maths.proportionnalite",
+      "a_des_fiches": true,
+      "n_fiches": 10,
+      "derniere_passation": null,
+      "couleur": "ambre",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    },
+    {
+      "notion_id": "maths.resolution-problemes",
+      "a_des_fiches": true,
+      "n_fiches": 17,
+      "derniere_passation": null,
+      "couleur": "rouge",
+      "statut": "en_cours",
+      "n_reponses_cumulees": 0
+    }
+  ]
 }
