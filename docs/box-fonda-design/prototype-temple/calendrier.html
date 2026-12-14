@@ -24,9 +24,13 @@
     --volet:      #121a16;
     --craie:      #ECE8DA;
     --craie-pale: rgba(236,232,218,.52);
-    --rouge:      #E0635B;
-    --bleue:      #93BDE0;
-    --vert:       #6FC27E;
+    /* Signaux : sémantique de couleurs du site (rouge / vert, AGENTS.md « Couleurs de notion »).
+       NOUVEAU = gris neutre (pas encore mesuré : ni bon ni mauvais), --fonda-mut du site.
+       Le tableau reste en ardoise/craie ; seules ces trois valeurs suivent le site. */
+    --rouge:      #C8403A;   /* URGENT : à renforcer */
+    --gris:       #9BAEC9;   /* NOUVEAU : pas encore mesuré */
+    --vert:       #5BAE6C;   /* PROGRÈS : les résultats s'améliorent */
+    --bleue:      #93BDE0;   /* craie bleue : focus clavier seulement */
     --or:         #F1CF5E;
     --bois:       #7A5535;
     color-scheme: dark;
@@ -90,7 +94,7 @@
 
   .f-sem .ch, .f-dom .ch { color: var(--craie); }
   .row.sig-urgent  .f-theme .ch, .row.sig-urgent  .f-signal .ch { color: var(--rouge); }
-  .row.sig-nouveau .f-theme .ch, .row.sig-nouveau .f-signal .ch { color: var(--bleue); }
+  .row.sig-nouveau .f-theme .ch, .row.sig-nouveau .f-signal .ch { color: var(--gris); }
   .row.sig-progres .f-theme .ch, .row.sig-progres .f-signal .ch { color: var(--vert); }
   .row.sig-indetermine .f-theme .ch, .row.sig-indetermine .f-signal .ch { color: var(--craie-pale); }
 
@@ -102,6 +106,16 @@
   .legende .dot { flex: none; width: 11px; height: 11px; border-radius: 2px; position: relative; top: 1px; }
   .legende .star { flex: none; color: var(--or); width: 50px; white-space: nowrap; }
   .legende small { color: var(--craie-pale); }
+
+  .revision { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .btn-reviser {
+    font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer;
+    background: var(--craie); color: var(--ardoise); border: 0; border-radius: 999px; padding: 7px 16px;
+  }
+  .btn-reviser:disabled { opacity: .5; cursor: default; }
+  .btn-reviser:focus-visible { outline: 3px solid var(--bleue); outline-offset: 3px; }
+  .etat-revision { font-size: .84rem; color: var(--craie-pale); }
+  body.capture .revision { display: none; }
 
   .caption { font-size: .86rem; color: var(--craie-pale); max-width: 80ch; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -122,6 +136,13 @@
 
   <div class="periods" role="tablist" aria-label="Période" id="tabs"></div>
 
+  <!-- Révision hebdomadaire (vidéo S5) : état « avant » -> « après révision » de la période en cours.
+       Déclencheurs : ce bouton, ?transition=1 (après ?delai= ms), ou CALENDRIER.reviser(). -->
+  <div class="revision">
+    <button type="button" class="btn-reviser" id="reviser">Réviser le tableau (week-end)</button>
+    <span class="etat-revision" id="etat-revision" aria-live="polite">Avant révision</span>
+  </div>
+
   <div class="board">
     <div class="grid" id="grid" role="table" aria-label="Rotation des fiches par semaine">
       <div class="colhead" role="row" aria-hidden="true">
@@ -132,9 +153,9 @@
 
   <div class="legende">
     <h2>Comment lire le tableau</h2>
-    <div class="li"><span class="dot" style="background:#E0635B"></span><span><b>Urgent</b> — à renforcer. Évaluation nationale basse ou qui ne progresse pas : le thème <small>revient tant qu'il ne s'améliore pas.</small></span></div>
-    <div class="li"><span class="dot" style="background:#93BDE0"></span><span><b>Nouveau</b> — thème introduit pour la première fois.</span></div>
-    <div class="li"><span class="dot" style="background:#6FC27E"></span><span><b>En progrès</b> — les résultats des fiches s'améliorent.</span></div>
+    <div class="li"><span class="dot" style="background:#C8403A"></span><span><b>Urgent</b> — à renforcer. Évaluation nationale basse ou qui ne progresse pas : le thème <small>revient tant qu'il ne s'améliore pas.</small></span></div>
+    <div class="li"><span class="dot" style="background:#9BAEC9"></span><span><b>Nouveau</b> — thème introduit pour la première fois.</span></div>
+    <div class="li"><span class="dot" style="background:#5BAE6C"></span><span><b>En progrès</b> — les résultats des fiches s'améliorent.</span></div>
     <div class="li"><span class="dot" style="background:rgba(236,232,218,.52)"></span><span><b>À établir</b> — période à venir. Les volets tournent : <small>les notions ne sont pas encore choisies, rien n'est préaffiché.</small></span></div>
     <div class="li"><span class="star">★ ★★</span><span><b>Palier</b> — ★ Initial (amorce) · ★★ Final (transfert). <small>La difficulté dans la notion, indépendante du niveau de classe.</small></span></div>
   </div>
@@ -175,6 +196,22 @@
   var PERIODS = [];
   for (var pi = 0; pi < NB_PERIODES; pi++) PERIODS.push(build(pi));
   var active = CURRENT;
+
+  // Révision du week-end (déterministe, Moteur A) : deux changements réalistes sur les semaines
+  // à venir de la période en cours, décidés par la maîtrise mesurée :
+  //  - POURCENTAGES : résultats des fiches en baisse -> PROGRÈS devient URGENT (revient en priorité) ;
+  //  - PONCTUATION : maîtrise atteinte au palier Initial -> promu au palier Final (★ -> ★★).
+  var REVISION = [
+    { theme: "POURCENTAGES", sig: "URGENT" },
+    { theme: "PONCTUATION", pal: "nF" }
+  ];
+  var AVANT = PERIODS[CURRENT].map(function (r) { return Object.assign({}, r); });
+  var APRES = AVANT.map(function (r) {
+    var c = Object.assign({}, r);
+    REVISION.forEach(function (m) { if (m.theme === r.theme) { if (m.sig) c.sig = m.sig; if (m.pal) c.pal = m.pal; } });
+    return c;
+  });
+  var revise = false;
 
   var FIELDS = [
     { key: "sem", len: 2, cls: "f-sem" },
@@ -281,6 +318,28 @@
     announce();
   }
 
+  // Joue la transition « avant » -> « après » : seules les lignes modifiées roulent.
+  function reviser() {
+    if (revise) return false;
+    revise = true;
+    PERIODS[CURRENT] = APRES;
+    var btn = document.getElementById("reviser"); btn.disabled = true;
+    document.getElementById("etat-revision").textContent = "Après révision : POURCENTAGES devient urgent, PONCTUATION passe au palier Final.";
+    if (active !== CURRENT) {
+      active = CURRENT;
+      [].forEach.call(tabsEl.children, function (x, xi) { x.setAttribute("aria-selected", xi === CURRENT ? "true" : "false"); });
+      render(true);
+      return true;
+    }
+    AVANT.forEach(function (r, ri) {
+      var n = APRES[ri];
+      if (r.sig !== n.sig || r.pal !== n.pal) renderRow(ri, true);
+    });
+    return true;
+  }
+  document.getElementById("reviser").addEventListener("click", reviser);
+  window.CALENDRIER = { reviser: reviser, etat: function () { return revise ? "apres" : "avant"; } };
+
   function announce() {
     if (etablie(active)) { live.textContent = "Période " + (active + 1) + " : priorités établies, affichées en couleur."; return; }
     live.textContent = "Période " + (active + 1) + " : à venir, pas encore établie. Les notions ne sont pas affichées.";
@@ -297,8 +356,12 @@
   }
 
   buildDOM();
+  var params = new URLSearchParams(location.search);
+  if (params.has("capture")) document.body.classList.add("capture");
+  if (params.get("etat") === "apres") { revise = true; PERIODS[CURRENT] = APRES; document.getElementById("reviser").disabled = true; }
   render(false);
   setInterval(tick, 190);
+  if (params.has("transition")) setTimeout(reviser, Number(params.get("delai") || 2500));
 })();
 </script>
 </body>
