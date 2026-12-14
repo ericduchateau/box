@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rotation des fiches</title>
+<!-- Source : maquette claude.ai/artifact/C9xbjs5SUvNcQsdZEMee1b, déposée en local.
+     Polices Google en option : sans connexion, repli sur les polices système. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Poppins:wght@800&display=swap">
+<style>
+  body { margin: 0; padding: 0; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+<style>
+  /* Tableau de rotation FONDA flex, type départs d'aéroport.
+     Périodes établies (passées + en cours) = EN COULEUR selon la priorité (2 signaux :
+     évals nationales + résultats des fiches). Périodes à venir = pas encore établies :
+     GRISES et volets qui tournent (on ne préaffiche pas les notions à choisir).
+     Étoiles = palier : ★ Initial (amorce), ★★ Final (transfert). */
+  :root {
+    --ardoise:    #1D2A25;
+    --tableau:    #27382F;
+    --volet:      #121a16;
+    --craie:      #ECE8DA;
+    --craie-pale: rgba(236,232,218,.52);
+    --rouge:      #E0635B;
+    --bleue:      #93BDE0;
+    --vert:       #6FC27E;
+    --or:         #F1CF5E;
+    --bois:       #7A5535;
+    color-scheme: dark;
+    --fui: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--ardoise); color: var(--craie); font-family: var(--fui); line-height: 1.5; }
+
+  .wrap {
+    max-width: 1040px; margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 24px 40px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
+  .marque { margin: 0; display: flex; align-items: baseline; gap: 10px; font-family: "Poppins", sans-serif; font-weight: 800; line-height: 1.1; }
+  .marque .b { font-size: clamp(1.8rem, 5vw, 2.4rem); letter-spacing: .02em; color: #FDFDFD; }
+  .marque .b .o { color: var(--vert); }
+  .marque .f { font-size: clamp(1rem, 3vw, 1.2rem); color: #FDFDFD; }
+  .marque .f .a { display: inline-block; background: #FDFDFD; color: var(--ardoise); border-radius: 5px; padding: 0 .22em; margin-left: .04em; transform: rotate(-4deg); }
+  .marque .f .bang { color: var(--vert); }
+  .titre { text-align: right; }
+  .titre h1 { margin: 0; font-size: clamp(1.05rem, 2.4vw, 1.3rem); font-weight: 700; }
+  .titre p { margin: 2px 0 0; font-size: .82rem; color: var(--craie-pale); }
+
+  .periods { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ptab {
+    font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer;
+    background: transparent; color: var(--craie-pale);
+    border: 2px solid rgba(236,232,218,.28); border-radius: 999px; padding: 7px 15px;
+  }
+  .ptab[aria-selected="true"] { background: var(--craie); color: var(--ardoise); border-color: var(--craie); }
+  .ptab:focus-visible { outline: 3px solid var(--bleue); outline-offset: 3px; }
+  .ptab .tag { font-weight: 400; font-size: .8em; opacity: .75; }
+
+  .board {
+    background: var(--tableau);
+    border: 8px solid var(--bois); border-radius: 6px;
+    box-shadow: inset 0 0 70px rgba(0,0,0,.4);
+    padding: 14px; overflow-x: auto;
+  }
+  .grid { display: grid; gap: 5px; width: max-content; }
+  .colhead { display: flex; gap: 12px; padding: 0 0 4px; align-items: baseline; }
+  .colhead span { font-size: .7rem; letter-spacing: .13em; color: var(--craie-pale); }
+  .row { display: flex; gap: 12px; align-items: center; }
+
+  .cells { display: flex; gap: 2px; }
+  .flap {
+    position: relative; width: 16px; min-width: 16px; height: 28px;
+    background: var(--volet); border-radius: 3px;
+    display: grid; place-items: center;
+    font-weight: 700; font-size: .92rem; line-height: 1;
+    overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5);
+  }
+  .flap::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0,0,0,.55); transform: translateY(-.5px); }
+  .flap .ch { display: inline-block; transform-origin: center; backface-visibility: hidden; color: var(--craie); }
+  .flap.turn .ch { animation: flap 90ms linear; }
+  @keyframes flap { 0% { transform: rotateX(68deg); } 100% { transform: rotateX(0); } }
+
+  .f-sem .ch, .f-dom .ch { color: var(--craie); }
+  .row.sig-urgent  .f-theme .ch, .row.sig-urgent  .f-signal .ch { color: var(--rouge); }
+  .row.sig-nouveau .f-theme .ch, .row.sig-nouveau .f-signal .ch { color: var(--bleue); }
+  .row.sig-progres .f-theme .ch, .row.sig-progres .f-signal .ch { color: var(--vert); }
+  .row.sig-indetermine .f-theme .ch, .row.sig-indetermine .f-signal .ch { color: var(--craie-pale); }
+
+  .palier { width: 44px; color: var(--or); font-size: .95rem; letter-spacing: 1px; white-space: nowrap; }
+
+  .legende { display: grid; gap: 7px; font-size: .84rem; }
+  .legende h2 { margin: 0 0 2px; font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--craie-pale); font-weight: 700; }
+  .legende .li { display: flex; align-items: baseline; gap: 9px; color: var(--craie); }
+  .legende .dot { flex: none; width: 11px; height: 11px; border-radius: 2px; position: relative; top: 1px; }
+  .legende .star { flex: none; color: var(--or); width: 50px; white-space: nowrap; }
+  .legende small { color: var(--craie-pale); }
+
+  .caption { font-size: .86rem; color: var(--craie-pale); max-width: 80ch; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="marque" aria-label="BOX FONDA">
+      <span class="b" aria-hidden="true">B<span class="o">O</span>X</span>
+      <span class="f" aria-hidden="true">FOND<span class="a">A</span>&nbsp;<span class="bang">!</span></span>
+    </h1>
+    <div class="titre">
+      <h1>Rotation des fiches</h1>
+      <p>FONDA flex — littératie &amp; numératie, 2 fiches par semaine</p>
+    </div>
+  </header>
+
+  <div class="periods" role="tablist" aria-label="Période" id="tabs"></div>
+
+  <div class="board">
+    <div class="grid" id="grid" role="table" aria-label="Rotation des fiches par semaine">
+      <div class="colhead" role="row" aria-hidden="true">
+        <span style="width:40px">SEM.</span><span style="width:178px">DOMAINE</span><span style="width:286px">THÈME</span><span style="width:142px">SIGNAL</span><span style="width:44px">PALIER</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="legende">
+    <h2>Comment lire le tableau</h2>
+    <div class="li"><span class="dot" style="background:#E0635B"></span><span><b>Urgent</b> — à renforcer. Évaluation nationale basse ou qui ne progresse pas : le thème <small>revient tant qu'il ne s'améliore pas.</small></span></div>
+    <div class="li"><span class="dot" style="background:#93BDE0"></span><span><b>Nouveau</b> — thème introduit pour la première fois.</span></div>
+    <div class="li"><span class="dot" style="background:#6FC27E"></span><span><b>En progrès</b> — les résultats des fiches s'améliorent.</span></div>
+    <div class="li"><span class="dot" style="background:rgba(236,232,218,.52)"></span><span><b>À établir</b> — période à venir. Les volets tournent : <small>les notions ne sont pas encore choisies, rien n'est préaffiché.</small></span></div>
+    <div class="li"><span class="star">★ ★★</span><span><b>Palier</b> — ★ Initial (amorce) · ★★ Final (transfert). <small>La difficulté dans la notion, indépendante du niveau de classe.</small></span></div>
+  </div>
+
+  <p class="caption">Une période fait ~7 semaines (calées sur le calendrier Zone B), 2 fiches par semaine : une en littératie, une en numératie. Les priorités d'une période sont établies à partir de deux signaux : les évaluations nationales (en amont) puis les résultats des fiches. Une période établie s'affiche en couleur, selon la priorité de chaque thème ; une période encore à venir reste indéterminée — les volets tournent — et ne révèle pas d'avance les notions qui seront retenues.</p>
+  <p class="sr" id="live" aria-live="polite"></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var LIT = ["COMPRÉHENSION","LEXIQUE","FLUENCE","INFÉRENCES","CONNECTEURS","HOMOPHONES","PONCTUATION","REPRISES","SYNONYMES","ACCORDS"];
+  var NUM = ["FRACTIONS","PROPORTIONNALITÉ","NOMBRES RELATIFS","AIRES","POURCENTAGES","SYMÉTRIE","PÉRIMÈTRES","PRIORITÉS","DÉCIMAUX","MOYENNES"];
+  var URGENT = { "FLUENCE":1, "FRACTIONS":1, "PROPORTIONNALITÉ":1, "COMPRÉHENSION":1 };
+  var NOUVEAU = { "CONNECTEURS":1, "SYMÉTRIE":1, "REPRISES":1, "MOYENNES":1, "INFÉRENCES":1 };
+  function sigFor(t) { return URGENT[t] ? "URGENT" : NOUVEAU[t] ? "NOUVEAU" : "PROGRÈS"; }
+  function sigClass(s) {
+    return s === "URGENT" ? "sig-urgent" : s === "NOUVEAU" ? "sig-nouveau" : "sig-progres";
+  }
+  function palFor(dom, i) {
+    return dom === "LITTÉRATIE" ? (i % 2 === 0 ? "nI" : "nF") : (i % 3 === 0 ? "nF" : "nI");
+  }
+  function stars(pal) { return pal === "nF" ? "★★" : "★"; }
+
+  var NB_PERIODES = 5, CURRENT = 1; // P1 passée, P2 en cours (établies) ; P3-5 à venir (à établir)
+  function etablie(idx) { return idx <= CURRENT; }
+  function build(idx) {
+    var e = etablie(idx), off = idx * 2, rows = [];
+    for (var i = 0; i < 7; i++) {
+      var lt = LIT[(i + off) % LIT.length], nt = NUM[(i + off) % NUM.length];
+      rows.push({ sem: "S" + (i + 1), dom: "LITTÉRATIE", theme: e ? lt : "", sig: e ? sigFor(lt) : "", pal: e ? palFor("LITTÉRATIE", i) : "", etablie: e });
+      rows.push({ sem: "", dom: "NUMÉRATIE", theme: e ? nt : "", sig: e ? sigFor(nt) : "", pal: e ? palFor("NUMÉRATIE", i) : "", etablie: e });
+    }
+    return rows;
+  }
+  var PERIODS = [];
+  for (var pi = 0; pi < NB_PERIODES; pi++) PERIODS.push(build(pi));
+  var active = CURRENT;
+
+  var FIELDS = [
+    { key: "sem", len: 2, cls: "f-sem" },
+    { key: "dom", len: 10, cls: "f-dom" },
+    { key: "theme", len: 16, cls: "f-theme" },
+    { key: "sig", len: 8, cls: "f-signal" }
+  ];
+  var ALPHA = " -0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÇÉÈÊÎÏÔÙ".split("");
+  function idx(ch) { var i = ALPHA.indexOf(ch); return i < 0 ? 0 : i; }
+  function pad(s, len) { s = (s || "").toUpperCase(); if (s.length > len) s = s.slice(0, len); while (s.length < len) s += " "; return s; }
+
+  var grid = document.getElementById("grid");
+  var live = document.getElementById("live");
+  var cellRefs = [];
+
+  var tabsEl = document.getElementById("tabs");
+  for (var t = 0; t < NB_PERIODES; t++) {
+    (function (t) {
+      var b = document.createElement("button");
+      b.className = "ptab"; b.type = "button"; b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", t === active ? "true" : "false");
+      var tag = t < CURRENT ? " passée" : t === CURRENT ? " en cours" : " à venir";
+      b.innerHTML = "Période " + (t + 1) + '<span class="tag"> ·' + tag + "</span>";
+      b.addEventListener("click", function () {
+        active = t;
+        [].forEach.call(tabsEl.children, function (x, xi) { x.setAttribute("aria-selected", xi === t ? "true" : "false"); });
+        render(true);
+      });
+      tabsEl.appendChild(b);
+    })(t);
+  }
+
+  function buildDOM() {
+    PERIODS[CURRENT].forEach(function (r, ri) {
+      var rowEl = document.createElement("div");
+      rowEl.className = "row"; rowEl.setAttribute("role", "row");
+      var refs = [];
+      FIELDS.forEach(function (f) {
+        var cells = document.createElement("div");
+        cells.className = "cells " + f.cls; cells.setAttribute("role", "cell");
+        var val = pad(r[f.key], f.len), arr = [];
+        for (var i = 0; i < f.len; i++) {
+          var flap = document.createElement("span"); flap.className = "flap";
+          var ch = document.createElement("span"); ch.className = "ch"; ch.textContent = val[i];
+          flap.appendChild(ch); flap.dataset.ch = val[i];
+          cells.appendChild(flap); arr.push(flap);
+        }
+        rowEl.appendChild(cells); refs.push(arr);
+      });
+      var pal = document.createElement("span");
+      pal.className = "palier"; pal.setAttribute("role", "cell");
+      rowEl.appendChild(pal);
+      grid.appendChild(rowEl);
+      cellRefs.push({ el: rowEl, fields: refs, pal: pal });
+    });
+  }
+
+  function rollCell(flap, target) {
+    var cur = flap.dataset.ch || " ";
+    if (cur === target) return;
+    if (reduce) { flap.firstChild.textContent = target; flap.dataset.ch = target; return; }
+    var ci = idx(cur);
+    if (flap._t) clearInterval(flap._t);
+    flap._t = setInterval(function () {
+      ci = (ci + 1) % ALPHA.length;
+      flap.firstChild.textContent = ALPHA[ci];
+      flap.classList.remove("turn"); void flap.offsetWidth; flap.classList.add("turn");
+      if (ALPHA[ci] === target) { clearInterval(flap._t); flap._t = null; flap.dataset.ch = target; }
+    }, 46);
+  }
+  function rollField(flaps, val, stagger) {
+    flaps.forEach(function (flap, i) {
+      var delay = (reduce || !stagger) ? 0 : (i * 24);
+      setTimeout(function () { rollCell(flap, val[i]); }, delay);
+    });
+  }
+  function setRandom(flap) {
+    if (flap._t) { clearInterval(flap._t); flap._t = null; }
+    var c = reduce ? "-" : ALPHA[2 + Math.floor(Math.random() * (ALPHA.length - 2))];
+    flap.firstChild.textContent = c; flap.dataset.ch = c;
+    if (!reduce) { flap.classList.remove("turn"); void flap.offsetWidth; flap.classList.add("turn"); }
+  }
+
+  function renderRow(ri, stagger) {
+    var r = PERIODS[active][ri], ref = cellRefs[ri];
+    if (r.etablie) {
+      ref.el.className = "row " + sigClass(r.sig);
+      FIELDS.forEach(function (f, fi) { rollField(ref.fields[fi], pad(r[f.key], f.len), stagger); });
+      ref.pal.textContent = stars(r.pal);
+      ref.pal.setAttribute("aria-label", r.pal === "nF" ? "palier Final" : "palier Initial");
+    } else {
+      ref.el.className = "row sig-indetermine";
+      rollField(ref.fields[0], pad(r.sem, 2), stagger);      // semaine (connue)
+      rollField(ref.fields[1], pad(r.dom, 10), stagger);     // domaine (connu)
+      ref.fields[2].forEach(setRandom);                      // thème : indéterminé, brasse
+      rollField(ref.fields[3], pad("À VENIR", 8), stagger);  // signal : à établir
+      ref.pal.textContent = "";
+      ref.pal.removeAttribute("aria-label");
+    }
+  }
+
+  function render(stagger) {
+    for (var ri = 0; ri < cellRefs.length; ri++) renderRow(ri, stagger);
+    announce();
+  }
+
+  function announce() {
+    if (etablie(active)) { live.textContent = "Période " + (active + 1) + " : priorités établies, affichées en couleur."; return; }
+    live.textContent = "Période " + (active + 1) + " : à venir, pas encore établie. Les notions ne sont pas affichées.";
+  }
+
+  // seules les périodes à venir brassent (indéterminées)
+  function tick() {
+    if (reduce || etablie(active)) return;
+    for (var k = 0; k < 7; k++) {
+      var ri = Math.floor(Math.random() * cellRefs.length);
+      var themeFlaps = cellRefs[ri].fields[2];
+      setRandom(themeFlaps[Math.floor(Math.random() * themeFlaps.length)]);
+    }
+  }
+
+  buildDOM();
+  render(false);
+  setInterval(tick, 190);
+})();
+</script>
+</body>
+</html>

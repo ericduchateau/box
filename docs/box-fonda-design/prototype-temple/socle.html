@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOX FONDA, le socle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Poppins:wght@800&family=Playwrite+FR+Moderne:wght@300;400&display=swap" rel="stylesheet">
+<!-- matter.js 0.19.0 (MIT) en fichier local : le socle se construit sans connexion -->
+<script src="matter.min.js"></script>
+<style>
+  /* Monde sombre assumé : le tableau d'ardoise de la salle de classe. */
+  :root {
+    --ardoise: #1D2A25;      /* le mur, la page */
+    --tableau: #27382F;      /* la surface du tableau */
+    --craie: #ECE8DA;        /* craie blanche : texte, tracés */
+    --craie-jaune: #F1CF5E;  /* craie jaune : ce qui est juste, le symbole */
+    --craie-bleue: #93BDE0;  /* craie bleue : « pas encore », jamais du rouge */
+    --bois: #7A5535;         /* le cadre du tableau */
+    --craie-pale: rgba(236, 232, 218, .64);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--ardoise);
+    color: var(--craie);
+    font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .page { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+
+  header {
+    display: flex; flex-wrap: wrap; gap: 16px 40px;
+    align-items: flex-end; justify-content: space-between;
+    margin-bottom: 22px;
+  }
+  /* Wordmark BOX + signature « À FOND / FONDA ! »
+     (structure de docs/box-fonda-design/lockup-reference.html, version compacte de css/style.css) */
+  .marque {
+    --fonda-ink: #FDFDFD; --fonda-green: #5BAE6C;
+    margin: 0; display: flex; align-items: center; gap: 14px;
+    font-family: "Poppins", sans-serif; font-weight: 800;
+  }
+  .marque .b { font-size: clamp(2.2rem, 6vw, 3rem); line-height: 1; letter-spacing: .02em; color: var(--fonda-ink); }
+  .marque .b .o { color: var(--fonda-green); }
+  .fonda-sign {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    font-size: clamp(1.05rem, 2.6vw, 1.3rem); line-height: .98; letter-spacing: .01em;
+  }
+  .fonda-sign .l1, .fonda-sign .l2 { display: flex; align-items: center; }
+  .fonda-sign .l1 { gap: .16em; }
+  .fonda-sign .l2 { gap: .02em; }
+  .fonda-sign .trav { color: var(--fonda-green); }  /* le A qui migre : À FOND -> FONDA */
+  .fonda-sign .fond { color: var(--fonda-ink); }
+  .fonda-sign .card {                                /* le A final, sur la mini-carte (écho de la carte-O) */
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--fonda-ink); color: var(--ardoise); border-radius: .17em;
+    width: .9em; height: .9em; transform: rotate(-5deg);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .35); margin: 0 .03em;
+  }
+  .fonda-sign .bang { color: var(--fonda-green); margin-left: .08em; }
+
+  .marque-zone { display: flex; align-items: center; gap: 18px; }
+  .icone-cal {
+    display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
+    color: var(--craie-pale);
+  }
+  .icone-cal svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .icone-cal:hover { color: var(--craie); background: rgba(236, 232, 218, .06); }
+  .icone-cal:focus-visible { outline: 3px solid var(--craie-jaune); outline-offset: 2px; }
+
+  .reglages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+  .univers {
+    display: inline-flex; border: 1.5px solid rgba(236, 232, 218, .4); border-radius: 999px;
+    padding: 2px; font-size: .9rem; font-weight: 700; letter-spacing: .02em;
+  }
+  .univers a, .univers span { padding: 3px 12px; border-radius: 999px; }
+  .univers a { color: var(--craie-pale); text-decoration: none; }
+  .univers a:hover { color: var(--craie); }
+  .univers a:focus-visible { outline: 3px solid var(--craie-jaune); outline-offset: 2px; }
+  .univers [aria-current] { background: rgba(236, 232, 218, .14); color: var(--craie); }
+
+  .matiere { display: flex; align-items: center; gap: 12px; }
+  .matiere-lbl { color: var(--craie-pale); }
+  .switch {
+    display: inline-flex; border: 2px solid var(--craie-pale);
+    border-radius: 999px; padding: 3px; position: relative;
+  }
+  .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .switch label {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 5px 16px; border-radius: 999px; cursor: pointer;
+  }
+  .switch .sym { font-family: "Playwrite FR Moderne", cursive; color: var(--craie-jaune); }
+  .switch input:checked + label { background: var(--craie); color: var(--ardoise); font-weight: 700; }
+  .switch input:checked + label .sym { color: var(--ardoise); }
+  .switch input:focus-visible + label { outline: 3px solid var(--craie-jaune); outline-offset: 3px; }
+
+  main {
+    display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 36px; align-items: start;
+  }
+  @media (max-width: 880px) { main { grid-template-columns: 1fr; gap: 22px; } }
+
+  .tableau {
+    position: relative; aspect-ratio: 4 / 3;
+    background: var(--tableau);
+    border: 10px solid var(--bois); border-radius: 3px;
+    box-shadow: inset 0 0 70px rgba(0, 0, 0, .35);
+  }
+  @media (max-width: 440px) { .tableau { border-width: 7px; } }
+  .tableau canvas { display: block; width: 100%; height: 100%; }
+  .panne {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    padding: 24px; text-align: center; color: var(--craie-pale);
+  }
+
+  .quiz { max-width: 62ch; }
+  .meta { margin: 0 0 .35rem; color: var(--craie-pale); }
+  .question {
+    margin: 0 0 1.1rem; font-weight: 700;
+    font-size: clamp(1.25rem, 2.5vw, 1.5rem); line-height: 1.35;
+  }
+  .question:focus, canvas:focus { outline: none; }
+
+  .reponses {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  @media (max-width: 440px) { .reponses { grid-template-columns: 1fr; } }
+  .rep {
+    width: 100%; min-height: 56px; padding: 10px 14px;
+    font: inherit; color: var(--craie); text-align: left; cursor: pointer;
+    background: transparent;
+    border: 2px solid rgba(236, 232, 218, .42);
+    /* coins volontairement inégaux : un cadre tracé à la main */
+    border-radius: 11px 15px 9px 13px;
+  }
+  .rep:hover:not(:disabled) { border-color: var(--craie); background: rgba(236, 232, 218, .06); }
+  .rep:disabled { cursor: default; }
+  .rep:disabled:not(.juste):not(.pas-encore) { opacity: .45; }
+  .rep.juste { border-color: var(--craie-jaune); color: var(--craie-jaune); border-width: 3px; padding: 9px 13px; }
+  .rep.pas-encore { border-color: var(--craie-bleue); color: var(--craie-bleue); border-style: dashed; }
+
+  .rep:focus-visible, .btn:focus-visible {
+    outline: 3px solid var(--craie-jaune); outline-offset: 3px;
+  }
+
+  .score { margin: 0 0 1.4rem; font-weight: 700; font-size: 1.25rem; }
+  .score .val { color: var(--craie-jaune); }
+  #suivant { margin-top: 1.4rem; display: block; }
+  .niveau-aide { margin: -.4rem 0 1.2rem; color: var(--craie-pale); max-width: 46ch; }
+  .niveaux { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; max-width: 420px; }
+  .rep.niveau-btn {
+    min-height: 72px; text-align: center; font-weight: 700; font-size: 1.6rem;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .niveau-btn sup { font-size: .55em; }
+  .niveau-btn small { font-size: .7rem; line-height: 1.2; font-weight: 400; color: var(--craie-jaune); }
+  .niveau-btn.precedent { border-color: var(--craie-jaune); border-style: dashed; }
+  .niveau-tag {
+    margin-left: 12px; padding: 1px 10px; border: 1.5px solid rgba(236, 232, 218, .4);
+    border-radius: 999px; font-size: .9rem; color: var(--craie-pale); vertical-align: 2px;
+  }
+  .enregistre { margin: 1.6rem 0 0; display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .enregistre:focus { outline: none; }
+  .enregistre svg { flex: none; fill: none; stroke: var(--craie-jaune); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* Explication à la demande : discrète, même police que l'interface */
+  .pourquoi {
+    margin-top: 1rem; padding: 4px 2px; font: inherit; cursor: pointer;
+    background: none; border: 0; color: var(--craie-pale);
+    text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;
+  }
+  .pourquoi:hover { color: var(--craie); }
+  /* Appel discret à ouvrir l'explication : pulsation douce, arrêtée au premier clic */
+  @keyframes appel {
+    0%, 100% { opacity: .6; text-shadow: none; }
+    50% { opacity: 1; text-shadow: 0 0 8px rgba(236, 232, 218, .45); }
+  }
+  .pourquoi.appel { animation: appel 1.8s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .pourquoi.appel { animation: none; } }
+  .pourquoi:focus-visible { outline: 3px solid var(--craie-jaune); outline-offset: 3px; border-radius: 4px; }
+  .explication { margin: .5rem 0 0; color: var(--craie); max-width: 60ch; }
+
+  .btn {
+    font: inherit; font-weight: 700; cursor: pointer;
+    background: var(--craie); color: var(--ardoise);
+    border: 0; border-radius: 999px; padding: 12px 24px;
+  }
+  .btn:hover { background: #fff; }
+  [hidden] { display: none !important; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="marque-zone">
+      <h1 class="marque" aria-label="BOX, À fond FONDA !">
+        <span class="b" aria-hidden="true">B<span class="o">O</span>X</span>
+        <span class="fonda-sign" aria-hidden="true">
+          <span class="l1"><span class="trav">À</span><span class="fond">FOND</span></span>
+          <span class="l2"><span class="fond">FOND</span><span class="card">A</span><span class="bang">!</span></span>
+        </span>
+      </h1>
+      <!-- Provisoire : fichier local voisin ; en production, une route interne du front -->
+      <a class="icone-cal" href="calendrier.html" target="_blank" rel="noopener" aria-label="Voir la rotation des fiches" title="Rotation des fiches">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
+          <path d="M3.5 9.5h17M8 3v4M16 3v4"/>
+          <path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/>
+        </svg>
+      </a>
+    </div>
+    <div class="reglages">
+    <!-- Bascule d'univers : visible seulement quand la tâche est terminée (après la chute du fronton) -->
+    <nav class="univers" id="univers" aria-label="Univers" hidden>
+      <a href="https://ericduchateau.github.io/box/">BOX</a><span aria-current="page">FONDA</span>
+    </nav>
+    <div class="matiere">
+      <span class="matiere-lbl" id="lbl-matiere">Matière</span>
+      <div class="switch" role="radiogroup" aria-labelledby="lbl-matiere">
+        <input type="radio" name="matiere" id="m-maths" value="maths" checked>
+        <label for="m-maths"><span class="sym" aria-hidden="true">π</span>Numératie</label>
+        <input type="radio" name="matiere" id="m-litt" value="litteracie">
+        <label for="m-litt"><span class="sym" aria-hidden="true">!</span>Littératie</label>
+      </div>
+    </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="tableau">
+      <canvas id="scene" tabindex="-1" role="img" aria-label="Le socle : aucune colonne posée pour l'instant."></canvas>
+      <p class="panne" id="panne" hidden>Le moteur physique n'a pas pu se charger (connexion ?). Le quiz fonctionne quand même.</p>
+    </div>
+
+    <section class="quiz" aria-live="off">
+      <!-- Niveau : étiquette ANONYME de la session (aucune identité, rien de stocké). -->
+      <div id="zone-niveau" role="group" aria-labelledby="niveau-titre">
+        <h2 class="question" id="niveau-titre" tabindex="-1">Tu es en quelle classe ?</h2>
+        <p class="niveau-aide">Juste ta classe, jamais ton nom. Ça nous aide à voir ce qui marche à chaque niveau.</p>
+        <div class="niveaux" id="niveaux">
+          <button type="button" class="rep niveau-btn" data-niveau="6e" aria-label="Sixième"><span class="num">6<sup>e</sup></span></button>
+          <button type="button" class="rep niveau-btn" data-niveau="5e" aria-label="Cinquième"><span class="num">5<sup>e</sup></span></button>
+          <button type="button" class="rep niveau-btn" data-niveau="4e" aria-label="Quatrième"><span class="num">4<sup>e</sup></span></button>
+          <button type="button" class="rep niveau-btn" data-niveau="3e" aria-label="Troisième"><span class="num">3<sup>e</sup></span></button>
+        </div>
+      </div>
+      <p class="score" id="score" aria-live="polite" hidden>Score : <span class="val" id="score-val">0</span> / 5<span class="niveau-tag" id="niveau-tag"></span></p>
+      <div id="zone-question" hidden>
+        <p class="meta" id="meta"></p>
+        <h2 class="question" id="question" tabindex="-1"></h2>
+        <ul class="reponses" id="reponses"></ul>
+        <button class="pourquoi" id="pourquoi" type="button" aria-expanded="false" aria-controls="explication" hidden>Pourquoi ?</button>
+        <p class="explication" id="explication" hidden></p>
+        <p class="sr" id="annonce" aria-live="polite"></p>
+        <button class="btn" id="suivant" hidden></button>
+      </div>
+      <div id="zone-bilan" hidden>
+        <!-- Pas de « Rejouer » : ce n'est pas de la mémorisation. Le cumul des scores et le
+             calcul de fin de période relèvent du back de production ; ici, affichage seul. -->
+        <p class="enregistre" id="enregistre" role="status" tabindex="-1" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4.5 12.5l5 5 10-11"/></svg>
+          Merci, tes réponses vont nous aider à élaborer de nouvelles questions.
+        </p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ---------- Contenu ---------- */
+const QUIZ = {
+  maths: {
+    symbole: "π",
+    questions: [
+      { q: "Combien font les trois quarts de 20 ?", choix: ["12", "15", "16", "5"], bonne: 1,
+        explication: "On partage 20 en 4 parts de 5, puis on en prend 3 : 3 × 5 = 15." },
+      { q: "Calcule 2 + 3 × 4.", choix: ["20", "24", "14", "9"], bonne: 2,
+        explication: "La multiplication passe avant l'addition : 3 × 4 = 12, puis 2 + 12 = 14." },
+      { q: "Un rectangle mesure 6 cm sur 4 cm. Quelle est son aire ?", choix: ["24 cm²", "20 cm", "10 cm²", "24 cm"], bonne: 0,
+        explication: "L'aire, c'est longueur × largeur : 6 × 4 = 24, en cm². Les 20 cm, c'est son périmètre." },
+      { q: "Combien font −5 + 8 ?", choix: ["−13", "3", "−3", "13"], bonne: 1,
+        explication: "Sur la droite graduée, on part de −5 et on avance de 8 : on arrive à 3." },
+      { q: "Pour trouver le périmètre d'un cercle de rayon r, on calcule…", choix: ["π × r × r", "r + π", "2 × r", "2 × π × r"], bonne: 3,
+        explication: "Le périmètre d'un cercle, c'est 2 × π × r. Le calcul π × r × r donne son aire." }
+    ]
+  },
+  litteracie: {
+    symbole: "!",
+    questions: [
+      { q: "Complète : « Les élèves … leurs cahiers. »", choix: ["range", "rangent", "ranges", "rangeons"], bonne: 1,
+        explication: "Le sujet « les élèves » est au pluriel (ils), donc le verbe prend -ent : ils rangent." },
+      { q: "Quel mot veut dire presque la même chose que « rapide » ?", choix: ["vif", "lourd", "calme", "lent"], bonne: 0,
+        explication: "« Vif » est un synonyme de « rapide ». « Lent » est son contraire." },
+      { q: "« Le chat de Léa dort sur le canapé. » Quel est le sujet du verbe « dort » ?", choix: ["Léa", "le canapé", "le chat de Léa", "dort"], bonne: 2,
+        explication: "Demande-toi « qui est-ce qui dort ? » : c'est le chat de Léa. Léa, elle, est bien réveillée." },
+      { q: "Complète : « Hier, il a … son goûter. »", choix: ["manger", "mangé", "mangez", "mangeait"], bonne: 1,
+        explication: "Après « il a », on écrit le participe passé : mangé. Astuce : on dirait « il a pris », pas « il a prendre »." },
+      { q: "Quel signe termine une phrase qui exprime une émotion forte ?", choix: ["le point", "la virgule", "le point d'exclamation", "les deux-points"], bonne: 2,
+        explication: "Le point d'exclamation marque la surprise, la joie ou la colère. C'est lui qui orne ton fronton." }
+    ]
+  }
+};
+
+/* ---------- Géométrie du monde (unités logiques) ---------- */
+const W = 800, H = 600;
+const SOL = 520;                         // dessus du stylobate
+const SLOTS = [160, 280, 400, 520, 640]; // 5 emplacements
+const ORDRE = [2, 1, 3, 0, 4];           // du centre vers l'extérieur
+const COL_W = 72, COL_H = 260;
+const PED_W = 580, ARCH_H = 44, TRI_H = 122;
+/* Lâcher du fronton : hauteur (bas du fronton), inclinaison de départ, amortissement. */
+const CHUTE = { y: -40, inclin: .015, alea: .01, air: .002, airContact: .04, rebond: .05, frotte: .85, decal: 6 };
+/* Colonne seule : son abaque est usé en pointe (deux pans inclinés). Le fronton ne peut pas y rester
+   d'aplomb : il glisse sur un pan et s'y arrête de travers. Dès deux colonnes, abaques plats. */
+const ABAQUE = { biseau: 10 }; // pente des pans de la colonne seule (degrés)
+function vertsColonne(pointe) {
+  const hw = COL_W / 2, hy = COL_H / 2;
+  const plat = pointe ? 0 : hw;
+  const d = pointe ? hw * Math.tan(ABAQUE.biseau * Math.PI / 180) : 0;
+  if (pointe) return [{ x: -hw, y: hy }, { x: hw, y: hy }, { x: hw, y: -hy + d }, { x: 0, y: -hy }, { x: -hw, y: -hy + d }];
+  return [{ x: -hw, y: hy }, { x: hw, y: hy }, { x: hw, y: -hy }, { x: -hw, y: -hy }];
+}
+
+const C = {
+  craie: "#ECE8DA", jaune: "#F1CF5E", bleue: "#93BDE0", tableau: "#27382F"
+};
+
+/* ---------- Petits outils ---------- */
+function prng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const reduit = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* Un trait de craie : polyligne rééchantillonnée, deux passes au tremblé figé (pas de scintillement). */
+function trait(pts, r, { w = 2.6, color = C.craie, alpha = .9, j = 1.1 } = {}) {
+  const dense = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / 9));
+    for (let k = 0; k < n; k++) dense.push([x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n]);
+  }
+  dense.push(pts[pts.length - 1]);
+  const bouge = () => dense.map(([x, y]) => [x + (r() - .5) * j, y + (r() - .5) * j]);
+  return { a: bouge(), b: bouge(), w, color, alpha };
+}
+const ligne = (x1, y1, x2, y2, r, o) => trait([[x1, y1], [x2, y2]], r, o);
+const rect = (x1, y1, x2, y2, r, o) => trait([[x1, y1], [x2, y1], [x2, y2], [x1, y2], [x1, y1]], r, o);
+function quad(x1, y1, cx, cy, x2, y2, n = 8) {
+  const p = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    p.push([u * u * x1 + 2 * u * t * cx + t * t * x2, u * u * y1 + 2 * u * t * cy + t * t * y2]);
+  }
+  return p;
+}
+
+/* Colonne dorique cannelée, coordonnées locales centrées. */
+function tracerColonne(seed, pointe = false) {
+  const r = prng(seed), P = [];
+  const hy = COL_H / 2;
+  const yAb = -hy, yEch = -hy + 12, yCou = -hy + 28, yBase = hy - 13;
+  if (pointe) {
+    const d = 36 * Math.tan(ABAQUE.biseau * Math.PI / 180);
+    P.push(trait([[-36, yEch], [-36, yAb + d], [0, yAb], [36, yAb + d], [36, yEch], [-36, yEch]], r, { w: 3 }));
+  } else P.push(rect(-36, yAb, 36, yEch, r, { w: 3 }));
+  P.push(trait(quad(-33, yEch, -31, yEch + 11, -22, yCou - 2), r, { w: 2.8 }));
+  P.push(trait(quad(33, yEch, 31, yEch + 11, 22, yCou - 2), r, { w: 2.8 }));
+  P.push(ligne(-22, yCou, 22, yCou, r, { w: 2 }));
+  P.push(ligne(-21, yCou + 5, 21, yCou + 5, r, { w: 1.6, alpha: .7 }));
+  // fût avec entasis : léger renflement
+  const demi = y => { const t = (y - (yCou + 5)) / (yBase - (yCou + 5)); return 20 + 5 * t + 2 * Math.sin(Math.PI * t); };
+  const bord = s => { const p = []; for (let y = yCou + 5; y <= yBase + .1; y += 18) p.push([s * demi(y), y]); p.push([s * demi(yBase), yBase]); return p; };
+  P.push(trait(bord(-1), r, { w: 3 }));
+  P.push(trait(bord(1), r, { w: 3 }));
+  for (const f of [-.62, -.22, .22, .62]) {
+    const p = []; for (let y = yCou + 9; y <= yBase - 3; y += 18) p.push([f * demi(y), y]);
+    P.push(trait(p, r, { w: 1.6, alpha: .5, j: .9 }));
+  }
+  // hachures d'ombre côté droit
+  for (let y = yCou + 16; y < yBase - 6; y += 10) {
+    const d = demi(y);
+    P.push(ligne(d * .45, y + 6, d * .92, y - 2, r, { w: 1.3, alpha: .28, j: .6 }));
+  }
+  P.push(rect(-31, yBase, 31, hy, r, { w: 2.6 }));
+  return P;
+}
+
+/* Fronton : entablement (architrave + frise à triglyphes) + tympan. Repère : bas au y = 0. */
+const PED_VERTS = [
+  { x: -PED_W / 2, y: 0 }, { x: PED_W / 2, y: 0 }, { x: PED_W / 2, y: -ARCH_H },
+  { x: 0, y: -ARCH_H - TRI_H }, { x: -PED_W / 2, y: -ARCH_H }
+];
+function tracerFronton(seed) {
+  const r = prng(seed), P = [], hw = PED_W / 2;
+  P.push(trait([[-hw, 0], [hw, 0], [hw, -ARCH_H], [0, -ARCH_H - TRI_H], [-hw, -ARCH_H], [-hw, 0]], r, { w: 3.2 }));
+  P.push(ligne(-hw, -20, hw, -20, r, { w: 2 }));
+  for (let x = -hw + 30; x < hw - 10; x += 58) {
+    P.push(ligne(x, -22, x, -42, r, { w: 1.8, alpha: .75 }));
+    P.push(ligne(x + 7, -22, x + 7, -42, r, { w: 1.8, alpha: .75 }));
+  }
+  const yT = -ARCH_H - 9;
+  P.push(trait([[-hw + 44, yT], [hw - 44, yT], [0, -ARCH_H - TRI_H + 18], [-hw + 44, yT]], r, { w: 2, alpha: .7 }));
+  return P;
+}
+
+/* Stylobate (trois degrés) */
+function tracerSocle(seed) {
+  const r = prng(seed);
+  return [
+    rect(96, SOL, 704, SOL + 16, r, { w: 2.8 }),
+    rect(78, SOL + 16, 722, SOL + 32, r, { w: 2.6 }),
+    rect(60, SOL + 32, 740, SOL + 48, r, { w: 2.4 })
+  ];
+}
+
+/* ---------- État ---------- */
+const S = {
+  matiere: "maths", i: 0, phase: "question",
+  engine: null, sol: null, colonnes: [], fronton: null, particules: [],
+  temps: 0, seedPartie: 1
+};
+const hasMatter = typeof window.Matter !== "undefined";
+const pedCentre = hasMatter ? Matter.Vertices.centre(PED_VERTS) : { x: 0, y: -60 };
+const SOCLE = tracerSocle(7);
+const ESQUISSE_COL = SLOTS.map((x, k) => ({ x, paths: tracerColonne(100 + k) }));
+const ESQUISSE_PED = tracerFronton(200);
+
+function nouvelleScene() {
+  S.colonnes = []; S.fronton = null; S.particules = []; S.temps = 0;
+  if (!hasMatter) return;
+  const { Engine, Bodies, Composite, Events } = Matter;
+  const e = Engine.create({ positionIterations: 12, velocityIterations: 10 });
+  e.gravity.y = 1.35;
+  S.sol = Bodies.rectangle(W / 2, SOL + 200, W * 3, 400, { isStatic: true, label: "sol", friction: 1 });
+  Composite.add(e.world, S.sol);
+  Events.on(e, "collisionStart", ev => {
+    for (const pair of ev.pairs) {
+      const a = pair.bodyA, b = pair.bodyB;
+      const ped = S.fronton && (a === S.fronton.body || b === S.fronton.body);
+      const col = S.colonnes.find(c => c.body === a || c.body === b);
+      if (ped) {
+        const v = S.fronton.body.speed;
+        S.fronton.touche = true;
+        // au contact, les frottements pierre contre pierre amortissent le basculement
+        S.fronton.body.frictionAir = CHUTE.airContact;
+        for (const sp of pair.collision.supports) poussiere(sp.x, sp.y, Math.min(26, Math.round(v * 3)), v);
+      } else if (col && (a === S.sol || b === S.sol) && !col.poseeA) {
+        col.poseeA = S.temps;
+        const v = col.body.speed;
+        poussiere(col.body.position.x - 30, SOL, Math.round(v * 1.6), v * .6);
+        poussiere(col.body.position.x + 30, SOL, Math.round(v * 1.6), v * .6);
+      }
+    }
+  });
+  S.engine = e;
+}
+
+function poserColonne() {
+  const slot = ORDRE[S.colonnes.length];
+  const x = SLOTS[slot];
+  const verts = vertsColonne(), off = hasMatter ? Matter.Vertices.centre(verts).y : 0;
+  const yFinal = SOL - COL_H / 2 + off; // position du centre de masse
+  const c = { x, yFinal, off, paths: tracerColonne(S.seedPartie * 31 + slot), ne: performance.now(), poseeA: 0 };
+  if (hasMatter) {
+    const { Bodies, Body, Composite } = Matter;
+    const instant = reduit.matches;
+    c.body = Bodies.fromVertices(x, instant ? yFinal : -COL_H / 2 - 12, [verts],
+      { label: "colonne", friction: .9, frictionAir: 0, restitution: .12, density: .004, isStatic: instant });
+    if (!instant) Body.setInertia(c.body, Infinity);
+    else c.poseeA = -1;
+    Composite.add(S.engine.world, c.body);
+  }
+  S.colonnes.push(c);
+  majLabelScene();
+}
+
+function figerColonne(c) {
+  if (!c.body || c.body.isStatic) return;
+  const { Body } = Matter;
+  Body.setStatic(c.body, true);
+  Body.setPosition(c.body, { x: c.x, y: c.yFinal });
+  Body.setAngle(c.body, 0);
+}
+
+function poserFronton() {
+  S.colonnes.forEach(figerColonne);
+  const n = S.colonnes.length;
+  if (n === 1 && hasMatter) userAbaquePointe(S.colonnes[0]);
+  const bas = n ? SOL - COL_H : SOL;
+  const f = { paths: tracerFronton(S.seedPartie * 7 + 3), bas, touche: false, calme: 0, maxAngle: 0, debut: S.temps, fini: false };
+  S.fronton = f;
+  if (!hasMatter) { f.fini = true; f.statique = { x: W / 2, y: bas + pedCentre.y, a: 0 }; return bilan(); }
+  const { Bodies, Composite } = Matter;
+  const r = prng(S.seedPartie * 13 + n);
+  // Lâcher réaliste : jamais parfaitement d'aplomb. L'atterrissage émerge de la physique.
+  const sens = r() < .5 ? -1 : 1;
+  f.body = Bodies.fromVertices(W / 2 + sens * (CHUTE.decal + r() * 3), CHUTE.y + pedCentre.y, [PED_VERTS], {
+    label: "fronton", friction: CHUTE.frotte, frictionStatic: 1.2, restitution: CHUTE.rebond, density: .003, frictionAir: CHUTE.air
+  });
+  f.angle0 = sens * (CHUTE.inclin + r() * CHUTE.alea);
+  Matter.Body.setAngle(f.body, f.angle0);
+  Composite.add(S.engine.world, f.body);
+  // Mouvement réduit : même physique, calculée hors écran ; on n'affiche que l'état final.
+  if (reduit.matches) { let i = 0; while (!f.fini && i++ < 900) pas(); }
+}
+
+function userAbaquePointe(c) {
+  const { Bodies, Composite, Vertices } = Matter;
+  const verts = vertsColonne(true), off = Vertices.centre(verts).y;
+  Composite.remove(S.engine.world, c.body);
+  c.off = off; c.yFinal = SOL - COL_H / 2 + off;
+  c.body = Bodies.fromVertices(c.x, c.yFinal, [verts], { label: "colonne", friction: .9, isStatic: true });
+  Composite.add(S.engine.world, c.body);
+  c.paths = tracerColonne(S.seedPartie * 31 + 2, true);
+}
+
+function poussiere(x, y, n, v) {
+  if (reduit.matches) return;
+  for (let k = 0; k < n; k++) {
+    S.particules.push({
+      x: x + (Math.random() - .5) * 14, y,
+      vx: (Math.random() - .5) * (1 + v * .5), vy: -Math.random() * (.5 + v * .25),
+      vie: 1, r: .8 + Math.random() * 1.8
+    });
+  }
+}
+
+/* ---------- Boucle ---------- */
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+const calque = document.createElement("canvas"), cctx = calque.getContext("2d");
+let grain = null, fond = null, echelle = 1;
+
+function redimensionner() {
+  const box = canvas.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const pw = Math.max(1, Math.round(box.width * dpr)), ph = Math.max(1, Math.round(box.height * dpr));
+  canvas.width = calque.width = pw; canvas.height = calque.height = ph;
+  echelle = pw / W;
+  // grain de la craie : fixé au tableau, il « mange » les tracés comme une vraie craie
+  grain = document.createElement("canvas"); grain.width = pw; grain.height = ph;
+  const g = grain.getContext("2d"), img = g.createImageData(pw, ph), r = prng(42);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = r();
+    img.data[i + 3] = v < .3 ? 120 + v * 400 : v > .985 ? 255 : 0;
+  }
+  g.putImageData(img, 0, 0);
+  // traces d'éponge sur le tableau
+  fond = document.createElement("canvas"); fond.width = pw; fond.height = ph;
+  const f = fond.getContext("2d"), rf = prng(9);
+  f.fillStyle = C.tableau; f.fillRect(0, 0, pw, ph);
+  f.scale(echelle, echelle);
+  for (let k = 0; k < 9; k++) {
+    const y = 40 + rf() * 480, x = rf() * 500, l = 160 + rf() * 300;
+    f.strokeStyle = `rgba(236,232,218,${.008 + rf() * .01})`;
+    f.lineWidth = 30 + rf() * 40; f.lineCap = "round";
+    f.beginPath(); f.moveTo(x, y);
+    f.bezierCurveTo(x + l * .3, y - 20 * rf(), x + l * .7, y + 20 * rf(), x + l, y + (rf() - .5) * 30);
+    f.stroke();
+  }
+}
+new ResizeObserver(redimensionner).observe(canvas);
+
+function dessinerTraits(c, paths, mult = 1) {
+  c.lineCap = "round"; c.lineJoin = "round";
+  for (const p of paths) {
+    c.strokeStyle = p.color;
+    c.globalAlpha = p.alpha * mult; c.lineWidth = p.w;
+    c.beginPath(); p.a.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+    c.globalAlpha = p.alpha * mult * .45; c.lineWidth = p.w * .55;
+    c.beginPath(); p.b.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+function dessinerSymbole(c, mult = 1, couleur = C.jaune) {
+  c.globalAlpha = mult;
+  c.fillStyle = couleur;
+  c.font = '400 58px "Playwrite FR Moderne", cursive';
+  c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText(QUIZ[S.matiere].symbole, 0, -ARCH_H - TRI_H * .36);
+  c.globalAlpha = 1;
+}
+
+function dessiner() {
+  const c = cctx;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = "source-over";
+  c.clearRect(0, 0, calque.width, calque.height);
+  c.setTransform(echelle, 0, 0, echelle, 0, 0);
+
+  // esquisse pâle : le socle complet, ce que les réponses vont tracer pour de vrai
+  for (const e of ESQUISSE_COL) {
+    c.save(); c.translate(e.x, SOL - COL_H / 2); dessinerTraits(c, e.paths, .1); c.restore();
+  }
+  c.save(); c.translate(W / 2, SOL - COL_H); dessinerTraits(c, ESQUISSE_PED, .1); dessinerSymbole(c, .1, C.craie); c.restore();
+
+  dessinerTraits(c, SOCLE);
+
+  const now = performance.now();
+  for (const col of S.colonnes) {
+    const x = col.body ? col.body.position.x : col.x, y = (col.body ? col.body.position.y : col.yFinal) - col.off;
+    const fade = reduit.matches ? Math.min(1, (now - col.ne) / 250) : 1;
+    c.save(); c.translate(x, y); if (col.body) c.rotate(col.body.angle);
+    dessinerTraits(c, col.paths, fade); c.restore();
+  }
+
+  const f = S.fronton;
+  if (f) {
+    const pos = f.body ? f.body.position : { x: f.statique.x, y: f.statique.y };
+    const ang = f.body ? f.body.angle : 0;
+    c.save(); c.translate(pos.x, pos.y); c.rotate(ang); c.translate(-pedCentre.x, -pedCentre.y);
+    dessinerTraits(c, f.paths); dessinerSymbole(c); c.restore();
+  }
+
+  c.fillStyle = C.craie;
+  for (const p of S.particules) {
+    c.globalAlpha = Math.max(0, p.vie) * .8;
+    c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill();
+  }
+  c.globalAlpha = 1;
+
+  // la craie s'effrite : on gomme les tracés par le grain du tableau
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = "destination-out";
+  c.globalAlpha = .55; c.drawImage(grain, 0, 0); c.globalAlpha = 1;
+  c.globalCompositeOperation = "source-over";
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(fond, 0, 0);
+  ctx.drawImage(calque, 0, 0);
+}
+
+const PAS = 1000 / 60;
+let dernier = performance.now(), cumul = 0;
+function boucle(t) {
+  cumul += Math.min(100, t - dernier); dernier = t;
+  while (cumul >= PAS) { pas(); cumul -= PAS; }
+  if (grain) dessiner();
+  requestAnimationFrame(boucle);
+}
+function pas() {
+  S.temps += PAS;
+  if (S.engine) Matter.Engine.update(S.engine, PAS);
+  for (const col of S.colonnes) if (col.poseeA > 0 && S.temps - col.poseeA > 350) figerColonne(col);
+  const f = S.fronton;
+  if (f && f.body && !f.fini) {
+    const b = f.body;
+    if (f.touche) {
+      f.maxAngle = Math.max(f.maxAngle, Math.abs(b.angle));
+      f.calme = (b.speed < .02 && b.angularSpeed < .0004) ? f.calme + 1 : 0;
+    }
+    if (f.calme > 80 || S.temps - f.debut > 12000) { f.fini = true; bilan(); }
+  }
+  for (const p of S.particules) { p.vy += .025; p.vx *= .97; p.x += p.vx; p.y += p.vy; p.vie -= .012; }
+  S.particules = S.particules.filter(p => p.vie > 0);
+}
+
+/* ---------- Quiz ---------- */
+const $ = id => document.getElementById(id);
+
+function majLabelScene() {
+  const n = S.colonnes.length;
+  let t = n === 0 ? "Le socle : aucune colonne posée pour l'instant." :
+    `Le socle : ${n} colonne${n > 1 ? "s" : ""} posée${n > 1 ? "s" : ""} sur 5.`;
+  canvas.setAttribute("aria-label", t);
+}
+
+function partie(focus) {
+  $("univers").hidden = true;
+  $("enregistre").hidden = true;
+  if (S.minuteur) { clearTimeout(S.minuteur); S.minuteur = null; }
+  S.i = 0; S.phase = "niveau"; S.seedPartie = (S.seedPartie * 1103515245 + 12345) & 0x7fffffff;
+  nouvelleScene();
+  $("zone-bilan").hidden = true; $("zone-question").hidden = true; $("score").hidden = true;
+  $("score-val").textContent = "0";
+  demanderNiveau(focus);
+  majLabelScene();
+}
+
+/* Niveau redemandé à chaque nouvelle fiche : on ne sait jamais qui est au clavier.
+   Le précédent est seulement pré-surligné (mémoire de la page, rien de stocké) ; il faut reconfirmer. */
+function demanderNiveau(focus) {
+  $("zone-niveau").hidden = false;
+  document.querySelectorAll(".niveau-btn").forEach((b) => {
+    const avant = b.dataset.niveau === S.niveauPrecedent;
+    b.classList.toggle("precedent", avant);
+    const vieux = b.querySelector("small"); if (vieux) vieux.remove();
+    b.setAttribute("aria-label", b.dataset.libelle + (avant ? ", choisi la dernière fois" : ""));
+    if (avant) { const sm = document.createElement("small"); sm.textContent = "la dernière fois"; sm.setAttribute("aria-hidden", "true"); b.appendChild(sm); }
+  });
+  if (focus) $("niveau-titre").focus();
+}
+
+function choisirNiveau(niveau) {
+  S.niveau = S.niveauPrecedent = niveau;
+  // Étiquette ANONYME de la session : { matiere, niveau, score }. En production, le niveau
+  // servira au calcul des résultats moyens interniveaux (agrégat côté back) ; ici il est
+  // seulement affiché. Aucune identité, aucun suivi individuel.
+  S.session = { matiere: S.matiere, niveau, score: null };
+  $("niveau-tag").innerHTML = niveau.replace("e", "<sup>e</sup>");
+  $("niveau-tag").setAttribute("aria-label", "classe de " + niveau);
+  $("zone-niveau").hidden = true;
+  $("score").hidden = false; $("zone-question").hidden = false;
+  S.phase = "question";
+  afficherQuestion(true);
+}
+
+// Typographie française : espace insécable avant « ? ! : ; » et à l'intérieur des guillemets.
+const insecables = (t) => t.replace(/« /g, "«\u00a0").replace(/ ([»?!:;])/g, "\u00a0$1");
+
+function afficherQuestion(focus) {
+  const Q = QUIZ[S.matiere].questions[S.i];
+  $("meta").textContent = `Question ${S.i + 1} sur 5`;
+  $("question").textContent = insecables(Q.q);
+  $("suivant").hidden = true;
+  // l'explication se referme à chaque nouvelle question (et à chaque nouvelle fiche)
+  $("pourquoi").hidden = true; $("pourquoi").setAttribute("aria-expanded", "false"); $("pourquoi").classList.remove("appel");
+  $("explication").hidden = true; $("explication").textContent = "";
+  $("annonce").textContent = "";
+  const ul = $("reponses"); ul.innerHTML = "";
+  Q.choix.forEach((txt, k) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.className = "rep"; b.type = "button"; b.textContent = txt;
+    b.addEventListener("click", () => repondre(k, b));
+    li.appendChild(b); ul.appendChild(li);
+  });
+  if (focus) $("question").focus();
+}
+
+function repondre(k) {
+  const Q = QUIZ[S.matiere].questions[S.i];
+  const boutons = [...$("reponses").querySelectorAll(".rep")];
+  boutons.forEach((b, j) => { b.disabled = true; if (j === Q.bonne) b.classList.add("juste"); });
+  if (k === Q.bonne) {
+    poserColonne();
+  } else {
+    boutons[k].classList.add("pas-encore");
+    boutons[Q.bonne].setAttribute("aria-label", Q.choix[Q.bonne] + " (bonne réponse)");
+  }
+  $("score-val").textContent = S.colonnes.length;
+  $("explication").textContent = insecables(Q.explication);
+  $("pourquoi").hidden = false;
+  $("pourquoi").classList.add("appel");
+  $("annonce").textContent = (k === Q.bonne ? "Juste. " : `Pas encore — la bonne réponse était ${Q.choix[Q.bonne]}. `) + Q.explication;
+  if (S.i < 4) {
+    const s = $("suivant");
+    s.textContent = "Question suivante";
+    s.hidden = false; s.focus();
+  } else {
+    // Dernière réponse : le fronton tombe de lui-même après un court délai, sans action de l'élève.
+    $("pourquoi").focus();
+    S.phase = "attente";
+    S.minuteur = setTimeout(lancerFronton, DELAI_FRONTON);
+  }
+}
+
+$("suivant").addEventListener("click", () => {
+  if (S.i < 4) { S.i++; afficherQuestion(true); }
+});
+
+const DELAI_FRONTON = 2500; // ms entre la dernière réponse et la chute du fronton
+function lancerFronton() {
+  S.minuteur = null;
+  S.phase = "chute";
+  // la dernière question reste visible (le « Pourquoi ? » reste consultable pendant la chute)
+  $("zone-bilan").hidden = false;
+  $("enregistre").hidden = true;
+  poserFronton();
+}
+
+function bilan() {
+  // Aucun commentaire : le socle et le score parlent d'eux-mêmes.
+  S.phase = "fin";
+  if (S.session) S.session.score = S.colonnes.length; // score étiqueté par le niveau (agrégat en production)
+  $("univers").hidden = false;
+  $("enregistre").hidden = false;
+  // on amène le focus sur la confirmation, sauf si l'élève est en train de changer de matière
+  if (!document.activeElement || !document.activeElement.matches('input[name="matiere"]')) $("enregistre").focus();
+  majLabelScene();
+}
+
+$("pourquoi").addEventListener("click", () => {
+  $("pourquoi").classList.remove("appel");
+  const ouvert = $("pourquoi").getAttribute("aria-expanded") === "true";
+  $("pourquoi").setAttribute("aria-expanded", String(!ouvert));
+  $("explication").hidden = ouvert;
+});
+document.querySelectorAll('input[name="matiere"]').forEach(inp =>
+  inp.addEventListener("change", () => { S.matiere = inp.value; partie(false); }));
+
+const LIBELLES_NIVEAU = { "6e": "Sixième", "5e": "Cinquième", "4e": "Quatrième", "3e": "Troisième" };
+document.querySelectorAll(".niveau-btn").forEach((b) => {
+  b.dataset.libelle = LIBELLES_NIVEAU[b.dataset.niveau];
+  b.addEventListener("click", () => choisirNiveau(b.dataset.niveau));
+});
+
+if (!hasMatter) $("panne").hidden = false;
+partie(false);
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>
