@@ -193,6 +193,7 @@ const reponsesGeneration = (journal) => ({
   [N.journal]: () => ({ statusCode: 200, body: contenuGithub('fonda/data/set_ids-journal.json', JSON.stringify(journal)) }),
   [N.referentiel]: () => ({ statusCode: 200, body: contenuGithub('fonda/data/referentiel.json', lire('fonda/data/referentiel.json')) }),
   [N.moteurs]: () => ({ statusCode: 200, body: contenuGithub('fonda/engine/moteurs.json', lire('fonda/engine/moteurs.json')) }),
+  [N.publics]: () => ({ statusCode: 200, body: contenuGithub('fonda/data/publics.json', lire('fonda/data/publics.json')) }),
   [N.existant]: () => ({ statusCode: 200, body: { files: [] } }),
 });
 

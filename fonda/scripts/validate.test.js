@@ -26,6 +26,12 @@ const NOTION_VALIDE = {
 };
 
 describe('validerNotion — schéma v2 du référentiel (diagnostic évaluations 4e 2026)', () => {
+  test('enonce_modele_6e : facultatif ; présent -> tableau non vide de chaînes non vides', () => {
+    assert.equal(validerNotion({ ...NOTION_VALIDE, enonce_modele_6e: ['Item (DEPP Q1)'] }).valide, true);
+    for (const mauvais of [[], 'texte', [''], ['ok', 3], null]) {
+      assert.equal(validerNotion({ ...NOTION_VALIDE, enonce_modele_6e: mauvais }).valide, false, JSON.stringify(mauvais));
+    }
+  });
   test('une notion conforme au schéma v2 est valide', () => {
     const r = validerNotion(NOTION_VALIDE);
     assert.equal(r.valide, true, r.erreurs && r.erreurs.join(', '));
@@ -324,6 +330,51 @@ describe('validerCalendrier — calendar.json v2 (bandes, entrées planifiées, 
     refuse((c) => { c.version = 1; }, /"version" doit valoir 2/);
     refuse((c) => { delete c.source_vacances; }, /source_vacances/);
     assert.equal(validerCalendrier(null, {}).valide, false);
+  });
+});
+
+// --- publics.json (phase 1 « lots 6e », décision d'Éric 2026-12-29) ---------------------
+const PUBLICS_REEL = require('../data/publics.json');
+describe('validerCalendrier — publics par bande (publics.json)', () => {
+  const avec = (cal, publics) => validerCalendrier(cal, { referentiel: REFERENTIEL, catalogue: CATALOGUE, publics });
+  const vide = () => ({ schema: 'publics-fonda/v1', reserves: {}, exclus: {} });
+  test('le VRAI calendar.json respecte le VRAI publics.json', () => {
+    assert.deepEqual(avec(CALENDRIER_REEL, PUBLICS_REEL), { valide: true });
+  });
+  test('aucune entrée c3 n\'utilise un lot exclu pour la 6e', () => {
+    const exclus = new Set(PUBLICS_REEL.exclus.c3);
+    const fautifs = CALENDRIER_REEL.semaines.flatMap((s) => s.entrees).filter((e) => e.bande === 'c3' && exclus.has(e.set_id));
+    assert.deepEqual(fautifs, []);
+  });
+  test('publics omis : comportement inchangé (front)', () => {
+    assert.deepEqual(validerCalendrier(calendrierMinimal(), { referentiel: REFERENTIEL, catalogue: CATALOGUE }), { valide: true });
+  });
+  test('lot exclu pour la bande de l\'entrée -> refus ; exclu pour une autre bande -> admis', () => {
+    const p = vide(); p.exclus['c4-milieu'] = ['set_fonda_grandeurs-mesures_nI_02'];
+    const r = avec(calendrierMinimal(), p);
+    assert.equal(r.valide, false);
+    assert.match(r.erreurs.join(' | '), /exclu pour la bande c4-milieu \(publics\.json\)/);
+    const q = vide(); q.exclus.c3 = ['set_fonda_grandeurs-mesures_nI_02'];
+    assert.deepEqual(avec(calendrierMinimal(), q), { valide: true });
+  });
+  test('lot réservé à une autre bande -> refus ; réservé à la bande de l\'entrée -> admis', () => {
+    const p = vide(); p.reserves['set_fonda_grandeurs-mesures_nI_02'] = ['c3'];
+    const r = avec(calendrierMinimal(), p);
+    assert.equal(r.valide, false);
+    assert.match(r.erreurs.join(' | '), /réservé à c3, pas à c4-milieu/);
+    const q = vide(); q.reserves['set_fonda_grandeurs-mesures_nI_02'] = ['c3', 'c4-milieu'];
+    assert.deepEqual(avec(calendrierMinimal(), q), { valide: true });
+  });
+  test('entrée planifiée : non concernée', () => {
+    const p = vide(); p.exclus['c4-milieu'] = ['set_fonda_comprendre-consigne_nI_01'];
+    assert.deepEqual(avec(calendrierMinimal(), p), { valide: true });
+  });
+  test('publics.json invalide fourni -> refus (fail-closed)', () => {
+    for (const mauvais of [null, {}, { schema: 'publics-fonda/v1', reserves: {} }]) {
+      const r = avec(calendrierMinimal(), mauvais);
+      assert.equal(r.valide, false);
+      assert.match(r.erreurs.join(' | '), /publics\.json/);
+    }
   });
 });
 

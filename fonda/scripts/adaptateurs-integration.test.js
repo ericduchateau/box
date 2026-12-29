@@ -103,6 +103,7 @@ before(async () => {
     [N.journal]: () => ok(contenuGithub('fonda/data/set_ids-journal.json', auCommit('fonda/data/set_ids-journal.json'))),
     [N.referentiel]: () => ok(contenuGithub('fonda/data/referentiel.json', auCommit('fonda/data/referentiel.json'))),
     [N.moteurs]: () => ok(contenuGithub('fonda/engine/moteurs.json', auCommit('fonda/engine/moteurs.json'))),
+    [N.publics]: () => ok(contenuGithub('fonda/data/publics.json', auCommit('fonda/data/publics.json'))),
     [N.existant]: () => ok({ files: [] }),
     [N.ia]: () => ok(FX.reponse_ia),
     [N.deposer]: (q) => { const { metadonnees } = lireMultipart(q); return ok({ id: 'drv-lot', name: metadonnees.name, parents: metadonnees.parents, properties: metadonnees.properties }); },

@@ -1,7 +1,7 @@
 {
   "version": "2.0",
   "source": "Évaluations nationales 4e 2026 — Collège Albert Roussel (données agrégées, anonymes) ; reframing pédagogique en 12 notions / 4 axes",
-  "last_updated": "2026-11-25",
+  "last_updated": "2026-12-29",
   "convention": {
     "priorite_initiale": "rouge | ambre | vert = sévérité issue du DIAGNOSTIC (évaluations), fixe l'ordre de priorité de départ du calendrier. Ce N'EST PAS la couleur live du dispositif, qui viendra de l'usage réel des cartes BOX.",
     "matiere": "détermine le relecteur (routing) : français -> Justine, maths -> Éric. N'enferme pas la notion : voir axe et disciplines.",
@@ -10,6 +10,7 @@
     "disciplines": "disciplines pouvant prescrire/animer le défi. N'affecte pas le routing de relecture.",
     "taux_eval": "diagnostic de départ. satisfaisant_college = part d'élèves 'satisfaisant' par domaine (restitution nationale, 5 classes de 4e). items = taux de réussite d'items sélectionnés (plus durs, biaisés vers le bas). Les deux échelles ne se confondent pas.",
     "enonce_modele": "énoncés réels des évaluations, servant d'AMORCES de génération à T6, pas de contenu à recopier.",
+    "enonce_modele_6e": "Facultatif. Amorces d'inspiration pour les lots RÉSERVÉS à la 6e (bande c3, fonda/data/publics.json ; générateur --public 6e) : items officiels de l'évaluation nationale de début de 6e 2026 (DEPP, document de travail 2026-E24, fac-similés des tests spécifiques et tableaux 30-31, taux 2026), résumés en texte sans figure. Seule la calibration des énoncés change : priorités, paliers et couleurs restent ceux issus de la 4e (décision d'Éric, 2026-12-29). Jamais copiés : modèles de difficulté réelle.",
     "variete_generation": "RÈGLE IMPÉRATIVE T6 : les enonce_modele sont des amorces, PAS un moule. La génération doit produire des contextes VARIÉS (autres situations, autres disciplines, autres nombres) et élargir progressivement au-delà des énoncés d'évaluation — pour éviter la lassitude et ne JAMAIS formater les élèves à un type d'exercice unique.",
     "hypothese": "difficultés constatées en 4e, généralisées comme point de départ à tous les niveaux ; la mesure vive du dispositif corrigera ensuite niveau par niveau."
   },
@@ -93,6 +94,13 @@
         "Cycliste à 18 km/h pendant 30 min : distance parcourue ? (Automatismes Q11)",
         "Salon de 56 m², longueur 8 m : déterminer la largeur. (Problèmes Q14)"
       ],
+      "enonce_modele_6e": [
+        "Compléter : 24 cm = … mm (DEPP début de 6e 2026, Automatismes Q19 — 57,8 % de réussite nationale)",
+        "« 1 m, c'est combien de fois plus grand que 1 dm ? » (DEPP début de 6e 2026, Automatismes Q18 — 57,7 % de réussite nationale)",
+        "Rectangle de périmètre 500 m et de longueur 150 m : largeur ? (DEPP début de 6e 2026, Problèmes Q13 — 29,6 % de réussite nationale)",
+        "Un paquet de 30 objets identiques pèse 12 kg : masse d'un objet ? (DEPP début de 6e 2026, Problèmes Q14 — 22,0 % de réussite nationale)",
+        "Cours de 55 min : un quart d'heure d'activités mentales, puis problèmes à partir de 10 h 10 ; heure de fin ? (DEPP début de 6e 2026, Problèmes Q19 — 39,8 % de réussite nationale)"
+      ],
       "taux_eval": { "domaine": "Grandeurs et mesures", "satisfaisant_college": 19.1, "items": [31.8, 9.1] },
       "priorite_initiale": "rouge",
       "paliers": ["nI", "nF"],
@@ -112,6 +120,12 @@
       "enonce_modele": [
         "Tour du jardin = 100 m, longueur = 30 m : déterminer la largeur. (Problèmes Q09)",
         "Œuf de 60 g, composition en % : choisir le tableau masse/% correct. (Problèmes Q19)"
+      ],
+      "enonce_modele_6e": [
+        "3 croissants à 1,20 € l'un et un pain à 2 € ; on paie avec 10 € : monnaie rendue ? (DEPP début de 6e 2026, Problèmes Q2 — 39,9 % de réussite nationale)",
+        "Un pirate partage 50 pièces : 7 pièces à chaque compagnon, il garde les 8 dernières ; combien de compagnons ? (DEPP début de 6e 2026, Problèmes Q8 — 41,5 % de réussite nationale)",
+        "Séjour à 50 € par personne et par jour, 3 personnes pendant 7 jours : coût total ? (DEPP début de 6e 2026, Problèmes Q9 — 40,7 % de réussite nationale)",
+        "Je choisis un nombre ; en lui ajoutant 5, j'obtiens la moitié de 1 000 : nombre de départ ? (DEPP début de 6e 2026, Problèmes Q4 — 48,1 % de réussite nationale)"
       ],
       "taux_eval": { "domaine": "Résolution de problèmes", "satisfaisant_college": 25.5, "items": [27.3, 13.6] },
       "priorite_initiale": "rouge",
@@ -153,6 +167,12 @@
         "80 g de fleurs donnent 1 g de safran : masse obtenue avec 1 kg ? (Problèmes Q17)",
         "Compléter un tableau de proportionnalité. (Automatismes Q19)"
       ],
+      "enonce_modele_6e": [
+        "Recette : 4 œufs pour un gâteau de 8 personnes ; combien d'œufs pour 24 personnes ? (DEPP début de 6e 2026, Problèmes Q5 — 67,0 % de réussite nationale)",
+        "9 croissants coûtent 12 € ; prix de 3 croissants ? (DEPP début de 6e 2026, Problèmes Q3 — 36,0 % de réussite nationale)",
+        "Un litre de lait remplit exactement 4 verres identiques ; contenance d'un verre en cL ? (DEPP début de 6e 2026, Problèmes Q17 — 51,0 % de réussite nationale)",
+        "Une voiture parcourt 80 km en une heure à vitesse constante ; distance en un quart d'heure ? (DEPP début de 6e 2026, Problèmes Q12 — 55,9 % de réussite nationale)"
+      ],
       "taux_eval": { "domaine": "proxy : Résolution de problèmes / Nombres", "satisfaisant_college": 25.5, "items": [22.7, 27.3] },
       "priorite_initiale": "ambre",
       "paliers": ["nI", "nF"],
@@ -173,6 +193,14 @@
         "Calculer 7 − (−5). (Automatismes Q14)",
         "Choisir l'encadrement correct de 56/10 par deux entiers. (Automatismes Q22)",
         "Parmi ces trois fractions, laquelle est égale à 0,75 ? A) 3/4 B) 2/3 C) 4/5 (réponse A — reformulation texte-compatible de Automatismes Q13, sans figure)"
+      ],
+      "enonce_modele_6e": [
+        "Quel nombre correspond à « soixante-douze millièmes » ? (0,720 / 72,001 / 0,072…) (DEPP début de 6e 2026, Automatismes Q2 — 55,7 % de réussite nationale)",
+        "Quel nombre est égal à la fraction 4/100 ? (DEPP début de 6e 2026, Automatismes Q4 — 58,0 % de réussite nationale)",
+        "« 5 centièmes » est égal à : 10 fois 5 millièmes, 10 fois 5 dixièmes… ? (DEPP début de 6e 2026, Automatismes Q5 — 27,6 % de réussite nationale)",
+        "Quel est le plus petit nombre parmi 1,082 ; 1,4 ; 1,09 ; 2,03 ? (DEPP début de 6e 2026, Automatismes Q10 — 51,3 % de réussite nationale)",
+        "La moitié de 8,10 est… ? (DEPP début de 6e 2026, Automatismes Q13 — 47,5 % de réussite nationale)",
+        "Calcul : 3,4 × 5 = ? (DEPP début de 6e 2026, Automatismes Q15 — 36,8 % de réussite nationale)"
       ],
       "taux_eval": { "domaine": "Nombres et calculs", "satisfaisant_college": 30.9, "items": [18.2, 27.3, 22.7] },
       "priorite_initiale": "ambre",

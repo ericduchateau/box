@@ -66,6 +66,14 @@ Extension additive du PRD §3.3 : `semaines[]` reste au premier niveau (lu par `
 
 Pages : `?fonda=1` = accueil « Notions de la semaine » (sélecteur de niveau d'abord si aucun niveau mémorisé ; en vacances, les fiches de la semaine de reprise) ; `?fonda=1&page=calendrier&bande=…` = affichage par période.
 
+## `publics.json` — publics des lots par bande (publics-fonda/v1, 2026-12-29)
+
+- **Décision d'Éric (2026-12-29)** : on garde les priorités, paliers et couleurs issus de la 4e (milieu de cohorte). Les exercices officiels de début de 6e (DEPP 2026) servent seulement de **modèles d'énoncés** (`referentiel.json`, `enonce_modele_6e`) pour des lots **réservés à la 6e**.
+- `reserves` : `{ set_id: [bandes] }`, lot servi **uniquement** à ces bandes. Écrit par `generer-lot-fonda.js --reserver <notion> --public 6e` (avec le journal, même commit), relu par la génération (locale et n8n) pour choisir le prompt 6e.
+- `exclus` : `{ bande: [set_id] }`, lots jamais servis à la bande. Au 2026-12-29 : pour `c3`, les 4 lots de maths jugés non adaptés à la 6e par Éric et Justine.
+- Lot non renseigné : servi à toutes les bandes (modèle interniveau). C'est une décision d'**affectation**, relue en PR, pas une propriété signée du lot ; aucun artefact signé n'est modifié. L'entraînement et les liens directs ne filtrent pas (décision d'Éric : lots 6e visibles par tous en entraînement).
+- **Contrôle** : `validate.js` et le Moteur A (avant et après sa passe) refusent toute entrée du calendrier qui sert un lot à une bande qui l'exclut, ou hors de sa réservation ; fichier absent ou invalide = arrêt. **Phase 2 (avant d'activer P4)** : le menu du Moteur A choisira les lots par bande ; d'ici là, une passe qui servirait un lot interdit échoue sans rien écrire.
+
 ## `coverage.json` — PRD §3.4
 
 Enveloppe choisie : `{ version, last_updated, notions: [] }`, où chaque élément de `notions` suit la forme du PRD (`notion_id, a_des_fiches, n_fiches, derniere_passation, couleur, statut, n_reponses_cumulees`). Écrit par le Moteur A (`fonda/scripts/moteur-a.js`, SPEC Moteur A §5 quater) ; une ligne par notion du référentiel, triée par `notion_id` :

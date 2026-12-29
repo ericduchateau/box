@@ -62,6 +62,7 @@ const NOEUDS = Object.freeze({
   journal: 'Lire journal',
   referentiel: 'Lire referentiel',
   moteurs: 'Lire moteurs',
+  publics: 'Lire publics',
   existant: 'Chercher candidat existant',
   preparer: 'Preparer generation',
   ia: 'Appel Sonnet',
@@ -375,6 +376,7 @@ function codePreparer(moteur) {
     blocFonction('fonda/scripts/generer-lot-fonda.js', 'estNotionExclue', G.estNotionExclue),
     blocFonction('fonda/scripts/generer-lot-fonda.js', 'construirePrompt', G.construirePrompt),
     blocFonction('fonda/scripts/generer-lot-fonda.js', 'notionDuSetId', G.notionDuSetId),
+    blocFonction('fonda/scripts/generer-lot-fonda.js', 'publicDuSetId', G.publicDuSetId),
     blocFonction('fonda/scripts/moteurs.js', 'dernierMoteur', Moteurs.dernierMoteur),
     OUTILS,
     UN_ITEM(NOEUDS.preparer),
@@ -408,11 +410,16 @@ if (dernier.version !== CONFIG.moteur.version || dernier.sha256 !== CONFIG.moteu
 // 5. G3 : la notion transmise au modèle est RÉDUITE à la liste blanche ; ni taux_eval,
 //    ni priorite_initiale, ni frequence_base_semaines, ni aucune donnée de cours, de
 //    classe ou d'élève. Aucun contexte d'autres lots n'est transmis.
+// Public de génération (phase 1 « lots 6e ») : relu dans publics.json au commit consigné,
+// jamais transmis par l'appelant. Réservé à c3 -> amorces enonce_modele_6e (seules) ; sinon
+// notion et prompt strictement identiques à avant.
+const publicCible = publicDuSetId(entree.set_id, JSON.parse(fichierDepot(${JSON.stringify(NOEUDS.publics)}, 'fonda/data/publics.json').texte));
 const notionG3 = {
   id: notion.id, libelle: notion.libelle, matiere: notion.matiere, axe: notion.axe,
   micro_competence: notion.micro_competence, enonce_modele: notion.enonce_modele,
 };
-const prompt = construirePrompt({ notion: notionG3, palier, nCartes: CONFIG.nCartes, contextesDejaUtilises: [], contextesAutresPaliers: [] });
+if (publicCible) notionG3.enonce_modele_6e = notion.enonce_modele_6e;
+const prompt = construirePrompt({ notion: notionG3, palier, nCartes: CONFIG.nCartes, contextesDejaUtilises: [], contextesAutresPaliers: [], ...(publicCible ? { publicCible } : {}) });
 
 return [{ json: {
   set_id: entree.set_id, ref: entree.ref, journal_commit: journalCommit, notion: notionG3, palier,
@@ -626,6 +633,7 @@ function construireWorkflow() {
     fichierHttp(NOEUDS.journal, 'fonda/data/set_ids-journal.json'),
     fichierHttp(NOEUDS.referentiel, 'fonda/data/referentiel.json'),
     fichierHttp(NOEUDS.moteurs, 'fonda/engine/moteurs.json'),
+    fichierHttp(NOEUDS.publics, 'fonda/data/publics.json'),
     listingCandidats(NOEUDS.existant, 'nextPageToken,files(id,name,properties)'),
     { name: NOEUDS.preparer, type: 'n8n-nodes-base.code', typeVersion: 2, parameters: { jsCode: codePreparer(moteur) } },
     {

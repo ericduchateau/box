@@ -61,15 +61,18 @@ function principal(argv) {
   const referentiel = lire('referentiel.json');
   const catalogue = lire('catalogue-fonda.json');
   const calendrier = lire('calendar.json');
+  const publics = lire('publics.json'); // obligatoire : absent ou invalide -> arrêt (fail-closed)
   const cheminEtat = path.join(o.donnees, 'moteur-a-etat.json');
   const etat = fs.existsSync(cheminEtat) ? lireJson(cheminEtat) : null;
   const evenements = lireJson(o.evenements);
   const aujourdhui = o.aujourdhui || aujourdhuiParis();
 
-  const avant = validerCalendrier(calendrier, { referentiel, catalogue });
+  const avant = validerCalendrier(calendrier, { referentiel, catalogue, publics });
   if (!avant.valide) throw new Error(`calendar.json invalide en entrée : ${avant.erreurs.join(' ; ')}`);
   const sorties = orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui });
-  const apres = validerCalendrier(sorties.calendar, { referentiel, catalogue });
+  // Le menu ne connaît pas encore les publics (phase 2) : un lot servi à une bande qui l'exclut
+  // ou hors de sa réservation fait échouer la passe ICI, sans rien écrire.
+  const apres = validerCalendrier(sorties.calendar, { referentiel, catalogue, publics });
   if (!apres.valide) throw new Error(`calendar.json produit invalide : ${apres.erreurs.join(' ; ')}`);
 
   // Les quatre sorties sont préparées à côté (nom .tmp propre à cette exécution), puis renommées.

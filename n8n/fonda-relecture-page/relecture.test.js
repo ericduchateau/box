@@ -458,7 +458,9 @@ M._load = function (req, parent, isMain) { const r = orig.apply(this, arguments)
   try { if (M.isBuiltin(req)) vus.add('node:' + req.replace(/^node:/, '')); else vus.add(path.relative(process.env.RACINE, M._resolveFilename(req, parent, isMain))); } catch { vus.add('<non résolu>'); }
   return r; };
 process.on('exit', () => fs.writeFileSync(process.env.TRACE, JSON.stringify([...vus].sort())));\n`);
-    const attendu = ['fonda/engine/canonique.js', 'fonda/engine/catalogue.js', 'fonda/engine/generation.js', 'fonda/engine/journal-set-ids.js', 'fonda/scripts/attestation-signee.js',
+    const attendu = ['fonda/engine/canonique.js', 'fonda/engine/catalogue.js', 'fonda/engine/generation.js', 'fonda/engine/journal-set-ids.js',
+      'fonda/engine/publics.js', // phase 1 « lots 6e » (2026-12-29) : chargé par generer-lot-fonda.js
+      'fonda/scripts/attestation-signee.js',
       'fonda/scripts/generer-lot-fonda.js', 'fonda/scripts/interim.js', 'fonda/scripts/liaison-generation.js', 'fonda/scripts/moteurs.js', 'fonda/scripts/rattachement-page.js',
       'fonda/scripts/referentiel-archive.js', 'fonda/scripts/signer-cloture.js', 'fonda/scripts/verifier-moteurs.js', 'n8n/fonda-generation-ia/construire-workflow.js',
       'n8n/fonda-relecture-page/construire-relecture.js', 'node:child_process', 'node:crypto', 'node:fs', 'node:https', 'node:path', 'node:vm'];

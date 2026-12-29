@@ -674,3 +674,163 @@ describe('--reserver : notions exclues refusées, aucune écriture (copie isolé
     assert.notEqual(fsx.readFileSync(journal, 'utf8'), avant);
   });
 });
+
+// --- Phase 1 « lots 6e » (décision d'Éric, 2026-12-29) ----------------------------------------
+describe('public 6e : prompt, CLI, publics.json et génération', () => {
+  const G = require('./generer-lot-fonda.js');
+  const REFJ = require('../data/referentiel.json');
+  const { execFileSync, spawnSync } = require('child_process');
+  const fsx = require('fs'); const px = require('path'); const os = require('os');
+  const vm = require('vm');
+  // Prompt de RÉFÉRENCE : construirePrompt tel qu'il était avant ce chantier (base 1f2ad79).
+  const BASE = '1f2ad79';
+  const source = execFileSync('git', ['show', `${BASE}:fonda/scripts/generer-lot-fonda.js`], { cwd: px.join(__dirname, '..', '..'), maxBuffer: 16 * 1024 * 1024 }).toString('utf8');
+  const debut = source.indexOf('function construirePrompt(');
+  const ancien = vm.runInNewContext(`(${source.slice(debut, source.indexOf('\n}\n', debut) + 2)})`, {});
+  const maths6e = REFJ.notions.filter((n) => Array.isArray(n.enonce_modele_6e));
+
+  test('sans public : prompt OCTET POUR OCTET identique à l\'ancien, pour chaque notion et palier', () => {
+    let n = 0;
+    for (const notion of REFJ.notions) {
+      for (const palier of notion.paliers) {
+        for (const ctx of [{ contextesDejaUtilises: [] }, { contextesDejaUtilises: ['a'], contextesAutresPaliers: ['b', 'c'] }]) {
+          const args = { notion, palier, nCartes: 6, ...ctx };
+          assert.equal(G.construirePrompt(args), ancien(args), `${notion.id}/${palier}`);
+          assert.equal(G.construirePrompt({ ...args, publicCible: null }), ancien(args));
+          n += 1;
+        }
+      }
+    }
+    assert.ok(n >= 40);
+  });
+  test('référentiel : les 4 notions maths retenues portent enonce_modele_6e, aucune notion française', () => {
+    assert.deepEqual(maths6e.map((n) => n.id).sort(), ['maths.grandeurs-mesures', 'maths.nombres-fractions-relatifs', 'maths.proportionnalite', 'maths.resolution-problemes']);
+    for (const n of maths6e) for (const x of n.enonce_modele_6e) assert.match(x, /\(DEPP début de 6e 2026, (Problèmes|Automatismes) Q\d+ — \d+,\d % de réussite nationale\)$/);
+  });
+  test('public 6e : amorces 6e SEULES, bornes du cycle 3, présentation 6e', () => {
+    for (const notion of maths6e) {
+      const p = G.construirePrompt({ notion, palier: 'nI', nCartes: 6, contextesDejaUtilises: [], publicCible: '6e' });
+      for (const x of notion.enonce_modele_6e) assert.ok(p.includes(x), x);
+      for (const x of notion.enonce_modele) assert.ok(!p.includes(x), `amorce 4e présente : ${x}`);
+      assert.match(p, /ENTRENT EN 6e/);
+      assert.match(p, /PUBLIC VISÉ : ÉLÈVES DE 6e/);
+      assert.match(p, /INTERDIT : nombres relatifs/);
+      assert.doesNotMatch(p, /indépendant du niveau de classe précis/);
+      assert.ok(p.includes('PALIER DEMANDÉ POUR CETTE GÉNÉRATION : nI'));
+    }
+  });
+  test('public 6e sans enonce_modele_6e, ou public inconnu : erreur', () => {
+    const fr = REFJ.notions.find((n) => n.id === 'fr.lexique');
+    assert.throws(() => G.construirePrompt({ notion: fr, palier: 'nI', nCartes: 6, contextesDejaUtilises: [], publicCible: '6e' }), /enonce_modele_6e absent/);
+    assert.throws(() => G.construirePrompt({ notion: maths6e[0], palier: 'nI', nCartes: 6, contextesDejaUtilises: [], publicCible: '5e' }), /non géré/);
+  });
+  test('construirePrompt reste autonome (copié dans n8n)', () => {
+    const f = vm.runInNewContext(`(${G.construirePrompt.toString()})`, { Array, Error });
+    const args = { notion: maths6e[0], palier: 'nF', nCartes: 6, contextesDejaUtilises: [], publicCible: '6e' };
+    assert.equal(f(args), G.construirePrompt(args));
+  });
+
+  test('CLI --public : consomme sa valeur ; 6e seul ; avec --reserver seulement ; jamais en double', () => {
+    assert.deepEqual(G.analyserArgumentsCli(['--reserver', 'maths.proportionnalite', '--public', '6e', '--palier', 'nI']),
+      { args: ['--reserver', 'maths.proportionnalite'], palier: 'nI', publicCible: '6e' });
+    assert.deepEqual(G.analyserArgumentsCli(['--reserver', 'x', '--palier', 'nF']), { args: ['--reserver', 'x'], palier: 'nF' }, 'sans --public : forme historique');
+    for (const [argv, motif] of [
+      [['--reserver', 'x', '--public'], /valeur 6e attendue/],
+      [['--reserver', 'x', '--public', '--palier', 'nI'], /valeur 6e attendue/],
+      [['--reserver', 'x', '--public', '5e'], /inconnu/],
+      [['--reserver', 'x', '--public', '6e', '--public', '6e'], /en double/],
+      [['--set-id=a', '--public', '6e'], /seulement avec --reserver/],
+    ]) assert.throws(() => G.analyserArgumentsCli(argv), motif, argv.join(' '));
+  });
+
+  test('reserverPublic : ajoute [c3], trie, refuse doublon, exclu, notion sans amorce, fichier invalide', () => {
+    const base = { schema: 'publics-fonda/v1', note: 'n', reserves: {}, exclus: { c3: ['set_fonda_proportionnalite_nI_02'] } };
+    const prop = REFJ.notions.find((n) => n.id === 'maths.proportionnalite');
+    const r = G.reserverPublic(base, ['set_fonda_proportionnalite_nI_05', 'set_fonda_proportionnalite_nI_04'], '6e', [prop]);
+    assert.deepEqual(Object.entries(r.reserves), [['set_fonda_proportionnalite_nI_04', ['c3']], ['set_fonda_proportionnalite_nI_05', ['c3']]]);
+    assert.deepEqual(base.reserves, {}, 'entrée non modifiée');
+    assert.deepEqual(r.exclus, base.exclus);
+    assert.throws(() => G.reserverPublic(r, ['set_fonda_proportionnalite_nI_04'], '6e', [prop]), /déjà dans publics/);
+    assert.throws(() => G.reserverPublic(base, ['set_fonda_proportionnalite_nI_02'], '6e', [prop]), /déjà exclu/);
+    assert.throws(() => G.reserverPublic(base, ['set_fonda_lexique_nI_04'], '6e', [REFJ.notions.find((n) => n.id === 'fr.lexique')]), /enonce_modele_6e absent pour : fr\.lexique/);
+    assert.throws(() => G.reserverPublic({ ...base, schema: 'x' }, ['set_fonda_proportionnalite_nI_04'], '6e', [prop]), /schema/);
+    assert.throws(() => G.reserverPublic(base, ['set_fonda_proportionnalite_nI_04'], '5e', [prop]), /inconnu/);
+  });
+
+  describe('genererReserve : public relu dans publics.json, jamais deviné', () => {
+    const ID = 'set_fonda_proportionnalite_nI_04';
+    const REF = 'ma-ref-6e01';
+    const J = { schema: 'set-ids-journal/v1', lignes: [{ set_id: ID, transition: 'reserve', le: '2026-12-29', ref: REF }] };
+    const publics = (reserves) => ({ schema: 'publics-fonda/v1', reserves, exclus: {} });
+    function deps(x) {
+      const appels = [];
+      return { appels, d: {
+        lireJournalDesign: () => ({ sha: 'a'.repeat(40), journal: J }), lireJournalLocal: () => J, setIdsExistants: () => [],
+        generer: async (a) => { appels.push(a); return { ok: false, erreur: 'stub' }; },
+        contextes: () => [], existe: () => false, preparer: () => {}, ecrire: () => {}, log: () => {}, ...x,
+      } };
+    }
+    const lancer = (d) => G.genererReserve({ setId: ID, ref: REF, nCartes: 6, referentiel: REFJ }, d);
+    test('réservé à c3 -> publicCible 6e transmis au générateur', async () => {
+      const { d, appels } = deps({ lirePublics: () => publics({ [ID]: ['c3'] }) });
+      await lancer(d);
+      assert.equal(appels.length, 1);
+      assert.equal(appels[0].publicCible, '6e');
+    });
+    test('non réservé -> appel IDENTIQUE à l\'ancien (aucune clé publicCible)', async () => {
+      const { d, appels } = deps({ lirePublics: () => publics({}) });
+      await lancer(d);
+      assert.equal(appels.length, 1);
+      assert.ok(!('publicCible' in appels[0]));
+    });
+    for (const [nom, lirePublics] of [
+      ['publics.json illisible', () => { throw new Error('ENOENT publics.json'); }],
+      ['publics.json mal formé', () => ({ schema: 'x' })],
+      ['réservation sans public prévu', () => publics({ [ID]: ['c3', 'c4-fin'] })],
+    ]) {
+      test(`refus avant API : ${nom}`, async () => {
+        const { d, appels } = deps({ lirePublics });
+        const r = await lancer(d);
+        assert.equal(r.ok, false);
+        assert.equal(appels.length, 0);
+      });
+    }
+    test('réservé 6e mais notion sans enonce_modele_6e : refus avant API', async () => {
+      const IDF = 'set_fonda_lexique_nI_04';
+      const JF = { schema: 'set-ids-journal/v1', lignes: [{ set_id: IDF, transition: 'reserve', le: '2026-12-29', ref: REF }] };
+      const { d, appels } = deps({ lireJournalDesign: () => ({ sha: 'a'.repeat(40), journal: JF }), lireJournalLocal: () => JF, lirePublics: () => publics({ [IDF]: ['c3'] }) });
+      const r = await G.genererReserve({ setId: IDF, ref: REF, nCartes: 6, referentiel: REFJ }, d);
+      assert.equal(r.ok, false);
+      assert.match(r.raison, /enonce_modele_6e absent/);
+      assert.equal(appels.length, 0);
+    });
+  });
+
+  describe('--reserver --public 6e (copie isolée du dépôt)', () => {
+    const tmp = fsx.mkdtempSync(px.join(os.tmpdir(), 'fonda-reserver-6e-'));
+    fsx.cpSync(px.join(__dirname, '..'), px.join(tmp, 'fonda'), { recursive: true });
+    after(() => fsx.rmSync(tmp, { recursive: true, force: true }));
+    const script = px.join(tmp, 'fonda', 'scripts', 'generer-lot-fonda.js');
+    const journal = px.join(tmp, 'fonda', 'data', 'set_ids-journal.json');
+    const fichierPublics = px.join(tmp, 'fonda', 'data', 'publics.json');
+    const reserver = (...a) => spawnSync(process.execPath, [script, '--reserver', ...a], { encoding: 'utf8', env: { ...process.env, ANTHROPIC_API_KEY: '' } });
+    test('notion française (sans amorce 6e) : refus, journal et publics.json inchangés', () => {
+      const j = fsx.readFileSync(journal); const p = fsx.readFileSync(fichierPublics);
+      const r = reserver('fr.lexique', '--palier', 'nI', '--public', '6e');
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stdout, /Réservation refusée : enonce_modele_6e absent pour : fr\.lexique/);
+      assert.deepEqual(fsx.readFileSync(journal), j);
+      assert.deepEqual(fsx.readFileSync(fichierPublics), p);
+    });
+    test('maths.proportionnalite nI : journal ET publics.json écrits, réservation [c3]', () => {
+      const r = reserver('maths.proportionnalite', '--palier', 'nI', '--public', '6e');
+      assert.equal(r.status ?? 0, 0, r.stdout + r.stderr);
+      const m = /✓ réservé (set_fonda_proportionnalite_nI_\d{2}) {2}ref=\S+ {2}public=6e/.exec(r.stdout);
+      assert.ok(m, r.stdout);
+      const p = JSON.parse(fsx.readFileSync(fichierPublics, 'utf8'));
+      assert.deepEqual(p.reserves[m[1]], ['c3']);
+      assert.ok(JSON.parse(fsx.readFileSync(journal, 'utf8')).lignes.some((l) => l.set_id === m[1] && l.transition === 'reserve'));
+      assert.equal(G.publicDuSetId(m[1], p), '6e');
+    });
+  });
+});
