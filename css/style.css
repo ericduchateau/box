@@ -993,3 +993,51 @@ a.fonda-cal-tuile .fonda-cal-tuile__etat { color: var(--fonda-green); }
   font-size: 15px; text-decoration: none;
 }
 .fonda-cal-prof:hover { filter: brightness(1.06); }
+
+/* --- Entrée Devoirs faits (?fonda=1&page=df) : deux grands lots (Maths / Français),
+   « Élève ou binôme suivant » en bouton secondaire (contour), badge de niveau --- */
+.fonda-df-mode {
+  display: inline-block; margin: 0 0 6px; padding: 6px 14px; border-radius: 999px;
+  background: rgba(224, 164, 59, .14); border: 2px solid var(--fonda-amber);
+  color: var(--fonda-amber); font-weight: 800; font-size: 14px; letter-spacing: .04em;
+}
+.fonda-df-intro { color: var(--fonda-mut); font-size: 16px; margin: 0 0 18px; }
+.fonda-df-matieres { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 18px; }
+.fonda-df-matiere {
+  background: var(--fonda-navy-2); border: 1px solid var(--fonda-line); border-top: 5px solid var(--fonda-line);
+  border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+}
+.fonda-df-matiere--maths { border-top-color: var(--fonda-maths); }
+.fonda-df-matiere--fr { border-top-color: var(--fonda-fr); }
+.fonda-df-matiere__titre { margin: 0; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; }
+.fonda-df-matiere--maths .fonda-df-matiere__titre { color: var(--fonda-maths); }
+.fonda-df-matiere--fr .fonda-df-matiere__titre { color: var(--fonda-fr); }
+.fonda-df-lot {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px;
+  background: var(--fonda-green-d); border: 2px solid var(--fonda-green); border-radius: 12px;
+  padding: 16px 18px; color: var(--fonda-ink); text-decoration: none;
+}
+.fonda-df-lot:hover, .fonda-df-lot:focus-visible { background: var(--fonda-green); }
+.fonda-df-lot__nom { font-weight: 800; font-size: 20px; line-height: 1.2; }
+.fonda-df-lot__etoiles { color: var(--fonda-amber); font-size: 15px; letter-spacing: -2px; }
+.fonda-df-lot__go { grid-column: 1 / -1; font-weight: 700; font-size: 14px; }
+.fonda-df-vide { margin: 0; color: var(--fonda-mut); font-size: 15px; }
+.fonda-df-suivant {
+  display: inline-block; margin: 4px 0 18px; padding: 12px 20px; border-radius: 12px;
+  background: transparent; border: 2px dashed var(--fonda-mut); color: var(--fonda-ink);
+  font-weight: 700; font-size: 16px; text-decoration: none;
+}
+.fonda-df-suivant:hover, .fonda-df-suivant:focus-visible { border-style: solid; }
+.fonda-df-badge { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 6px 0 0; }
+.fonda-df-badge__niveau {
+  background: var(--fonda-ink); color: var(--fonda-navy); border-radius: 10px;
+  padding: 6px 14px; font-weight: 800; font-size: 20px;
+}
+.fonda-df-badge__mode { color: var(--fonda-amber); font-weight: 800; font-size: 14px; }
+.fonda-df-nav { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.fonda-df-nav--fin { margin-top: 16px; }
+.fonda-df-retour {
+  display: inline-block; padding: 12px 20px; border-radius: 12px; background: var(--fonda-green-d);
+  border: 2px solid var(--fonda-green); color: var(--fonda-ink); font-weight: 800; text-decoration: none;
+}
+.fonda-df-nav--fin .fonda-df-suivant { margin: 0; }

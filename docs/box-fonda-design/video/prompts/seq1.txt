@@ -1,0 +1,36 @@
+[EN-TÊTE COMMUN FONDA-FLEX — ne pas modifier]
+Vidéo explicative FONDA-FLEX (collège REP+), 16:9 1920×1080, 30 i/s, style illustration vectorielle plate, sobre, lisible par des enseignants et des parents.
+Palette STRICTE : fond navy #1D2F4A ; panneaux #17263B ; filets #31496B ; texte #FDFDFD ; texte secondaire #9BAEC9 ; vert #5BAE6C = validé / bonne réponse ; rouge #C8403A = erreur / difficulté ; ambre #E0A43B réservé au calendrier ; accents par matière réservés à la surimpression du temple (S4) : maths #7BC4FF, français #F2A7C3. Aucune autre couleur d'accent.
+Typo : Poppins 800 pour titres et incrustations, Inter pour le reste. Incrustations en blanc #FDFDFD sur pastille #17263B, coins arrondis 12 px.
+Mouvements : doux, easing power2/power3, pas de flash, pas de shake ; respecter un rythme posé (voix off neutre).
+Règles de discours :
+1. L'intelligence artificielle n'apparaît QUE dans la séquence 3. Partout ailleurs : aucun cerveau, robot, étincelle « magique », nuage de points neuronal, ni le mot « IA » — seule exception : la fiche récapitulative de S6, où « IA » n'apparaît que sous forme négative (« sans IA », « Aucune donnée d'élève envoyée à une IA »).
+2. La correction des réponses et la réorganisation du calendrier sont DÉTERMINISTES : on les montre comme des règles, des engrenages, une mécanique visible, jamais comme une IA.
+3. Aucune interface BOX/FONDA n'est dessinée : les écrans de l'application sont TOUJOURS les captures réelles fournies (fichiers .webm/.png). Les écrans illustratifs restent abstraits (lignes, blocs), sans imiter l'appli. Les deux maquettes de `prototype-temple/` (temple en S4, tableau à volets en S5) sont aussi des captures fournies : ne jamais les redessiner. Le temple est une couche illustrative de récompense (comme le cube), JAMAIS présentée comme un élément d'écran de l'application.
+4. Anonymat : aucun prénom, visage réaliste, numéro ou nom d'élève à l'écran.
+
+[CUBE FONDA — référence figée, ne pas modifier]
+Personnage : un petit cube en légère perspective 3/4 (on voit la face avant, le dessus et la face droite), arêtes arrondies (rayon ≈ 12 % du côté), style illustration vectorielle plate, sans texture, sans dégradé réaliste, sans contour noir.
+Couleurs (uniquement celles-ci) :
+- face avant : blanc cassé #FDFDFD
+- dessus : #D9E0EA (gris-bleu clair, ombrage doux)
+- face droite : #9BAEC9 (gris-bleu moyen)
+- ombre portée au sol : ellipse #17263B à 40 % d'opacité
+- fond de scène : navy #1D2F4A (panneaux secondaires #17263B, filets #31496B)
+Visage (face avant, toujours face caméra) : il reprend la carte-O du logo BOX.
+- œil gauche = une coche ✓ verte #5BAE6C, trait épais aux bouts arrondis
+- œil droit = une croix ✗ rouge #C8403A, même épaisseur, un peu plus petite que la coche
+- bouche = un petit arc navy #1D2F4A (sourire léger) ; pas de nez, pas de sourcils, pas de cheveux
+Proportions : côté du cube = 1 unité ; les deux « yeux » occupent la moitié haute de la face avant, la bouche est centrée dans le quart bas.
+Membres : aucun bras ni jambe par défaut. Quand une action l'exige (s'asseoir, taper, sautiller), deux petits bras-tiges navy #1D2F4A aux extrémités rondes, rien de plus.
+Expressions autorisées : neutre (arc plat), content (arc souriant), concentré (arc plat + léger plissement de la coche), inquiet (arc inversé). Les yeux ✓/✗ ne changent JAMAIS de forme ni de couleur.
+Mouvement : rebond court et doux (squash 5 %), jamais de rotation complète ; le visage reste lisible.
+Tous les cubes de la vidéo sont identiques (même taille, mêmes couleurs, même visage) : aucun signe distinctif, aucun prénom, aucun numéro (anonymat).
+Interdits : bouche ouverte avec dents, yeux ronds classiques, autres couleurs d'accent, ambre #E0A43B sur le cube, texte sur le cube.
+
+[PLAN S1 — Le constat]
+Voix off : « Dans notre collège en REP+, les évaluations nationales et nos propres bilans révèlent des fragilités sur les savoirs fondamentaux, aussi bien en littératie qu'en numératie. »
+0–3 s : fond navy. Une formation serrée de 40 à 60 cubes FONDA identiques, en rangs façon légion, vue 3/4 plongeante. Deux panneaux sur piquet devant la troupe : « 6ᵉ » et « 5ᵉ » (Poppins 800, blanc sur #17263B). Les cubes sautillent légèrement, décalés (stagger aléatoire mais seedé, déterministe).
+3–9 s : au hasard (seed fixe), 6 à 8 petits nuages sombres (#17263B, liseré #31496B) apparaissent au-dessus de certains cubes. Chaque nuage porte un pictogramme blanc simple : plume d'écrivain, signe π, règle graduée, dictionnaire, « ? », fraction ½. Les cubes sous un nuage passent à l'expression « inquiet » et cessent de sautiller.
+9–12 s : légère poussée caméra vers les nuages ; deux étiquettes discrètes apparaissent à gauche et à droite : « Littératie » et « Numératie » (Inter 600, #9BAEC9).
+Pas de pluie, pas d'éclair ; les nuages restent petits (difficultés, pas catastrophe).

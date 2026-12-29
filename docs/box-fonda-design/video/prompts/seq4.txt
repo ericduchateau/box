@@ -1,0 +1,38 @@
+[EN-TÊTE COMMUN FONDA-FLEX — ne pas modifier]
+Vidéo explicative FONDA-FLEX (collège REP+), 16:9 1920×1080, 30 i/s, style illustration vectorielle plate, sobre, lisible par des enseignants et des parents.
+Palette STRICTE : fond navy #1D2F4A ; panneaux #17263B ; filets #31496B ; texte #FDFDFD ; texte secondaire #9BAEC9 ; vert #5BAE6C = validé / bonne réponse ; rouge #C8403A = erreur / difficulté ; ambre #E0A43B réservé au calendrier ; accents par matière réservés à la surimpression du temple (S4) : maths #7BC4FF, français #F2A7C3. Aucune autre couleur d'accent.
+Typo : Poppins 800 pour titres et incrustations, Inter pour le reste. Incrustations en blanc #FDFDFD sur pastille #17263B, coins arrondis 12 px.
+Mouvements : doux, easing power2/power3, pas de flash, pas de shake ; respecter un rythme posé (voix off neutre).
+Règles de discours :
+1. L'intelligence artificielle n'apparaît QUE dans la séquence 3. Partout ailleurs : aucun cerveau, robot, étincelle « magique », nuage de points neuronal, ni le mot « IA » — seule exception : la fiche récapitulative de S6, où « IA » n'apparaît que sous forme négative (« sans IA », « Aucune donnée d'élève envoyée à une IA »).
+2. La correction des réponses et la réorganisation du calendrier sont DÉTERMINISTES : on les montre comme des règles, des engrenages, une mécanique visible, jamais comme une IA.
+3. Aucune interface BOX/FONDA n'est dessinée : les écrans de l'application sont TOUJOURS les captures réelles fournies (fichiers .webm/.png). Les écrans illustratifs restent abstraits (lignes, blocs), sans imiter l'appli. Les deux maquettes de `prototype-temple/` (temple en S4, tableau à volets en S5) sont aussi des captures fournies : ne jamais les redessiner. Le temple est une couche illustrative de récompense (comme le cube), JAMAIS présentée comme un élément d'écran de l'application.
+4. Anonymat : aucun prénom, visage réaliste, numéro ou nom d'élève à l'écran.
+
+[CUBE FONDA — référence figée, ne pas modifier]
+Personnage : un petit cube en légère perspective 3/4 (on voit la face avant, le dessus et la face droite), arêtes arrondies (rayon ≈ 12 % du côté), style illustration vectorielle plate, sans texture, sans dégradé réaliste, sans contour noir.
+Couleurs (uniquement celles-ci) :
+- face avant : blanc cassé #FDFDFD
+- dessus : #D9E0EA (gris-bleu clair, ombrage doux)
+- face droite : #9BAEC9 (gris-bleu moyen)
+- ombre portée au sol : ellipse #17263B à 40 % d'opacité
+- fond de scène : navy #1D2F4A (panneaux secondaires #17263B, filets #31496B)
+Visage (face avant, toujours face caméra) : il reprend la carte-O du logo BOX.
+- œil gauche = une coche ✓ verte #5BAE6C, trait épais aux bouts arrondis
+- œil droit = une croix ✗ rouge #C8403A, même épaisseur, un peu plus petite que la coche
+- bouche = un petit arc navy #1D2F4A (sourire léger) ; pas de nez, pas de sourcils, pas de cheveux
+Proportions : côté du cube = 1 unité ; les deux « yeux » occupent la moitié haute de la face avant, la bouche est centrée dans le quart bas.
+Membres : aucun bras ni jambe par défaut. Quand une action l'exige (s'asseoir, taper, sautiller), deux petits bras-tiges navy #1D2F4A aux extrémités rondes, rien de plus.
+Expressions autorisées : neutre (arc plat), content (arc souriant), concentré (arc plat + léger plissement de la coche), inquiet (arc inversé). Les yeux ✓/✗ ne changent JAMAIS de forme ni de couleur.
+Mouvement : rebond court et doux (squash 5 %), jamais de rotation complète ; le visage reste lisible.
+Tous les cubes de la vidéo sont identiques (même taille, mêmes couleurs, même visage) : aucun signe distinctif, aucun prénom, aucun numéro (anonymat).
+Interdits : bouche ouverte avec dents, yeux ronds classiques, autres couleurs d'accent, ambre #E0A43B sur le cube, texte sur le cube.
+
+[PLAN S4 — Côté élève, capture réelle]
+Voix off : « En classe, en Devoirs faits, l'élève ouvre la page, choisit son niveau et découvre les deux notions de la semaine. Il se teste. Chaque réponse est corrigée immédiatement : sa saisie est comparée à celles validées par les professeurs. »
+Mise en page : à droite, sur environ 65 % de la largeur, un cadre d'écran (coins arrondis 16 px, ombre douce) qui joue la capture réelle `captures/s4-parcours.webm` SANS la retoucher ni la redessiner. Repères dans la capture : choix du niveau 5ᵉ–4ᵉ, « Notions de la semaine », ouverture d'une carte, réponse juste (bandeau vert ✓ « Bonne réponse »), réponse fausse (bandeau rouge ✗ « Pas tout à fait »).
+À gauche, sur environ 30 % : UN cube FONDA (identique à S1) assis sur une petite chaise #31496B devant un pupitre, de profil 3/4 tourné vers l'écran. Il « tape » avec ses bras-tiges en synchronisation avec la saisie de la capture ; expression « concentré » pendant la saisie, « content » + petit rebond au ✓, « inquiet » bref puis neutre au ✗ (il relit la réponse attendue).
+Incrustations successives en bas à gauche (pastille #17263B, Poppins 800, blanc, coche verte devant) : « ✓ Sans compte » (apparaît au choix du niveau), puis « ✓ Sans identifiant » (apparaît à l'ouverture de la carte). Elles restent jusqu'à la fin du plan.
+Surimpression TEMPLE (couche illustrative de récompense, même registre que le cube — PAS un élément de l'écran de l'app) : petite scène du temple posée hors du cadre d'écran (au-dessus du cube, ou en haut à gauche), jouée depuis la capture isolée `captures/s4-temple.webm` (fond transparent ou navy uni à incruster), SANS la redessiner. Séquence déterministe synchronisée sur les réponses de la capture réelle (ex. 4 bonnes / 1 ratée) : à chaque ✓ une colonne se pose ; à la ✗, l'emplacement reste vide ; en fin de défi, le fronton se pose. Ne jamais placer le temple DANS le cadre d'écran ni le relier visuellement à la carte : la voix off ne doit pas laisser croire qu'il fait partie de l'application.
+Esthétique du temple (reskin « à l'identique du site », structure et animation de `prototype-temple/socle.html` inchangées, palette seule modifiée) : fond #1D2F4A ; traits/emplacements #31496B ; colonnes pierre claire #FDFDFD ; validation #5BAE6C ; erreur #C8403A ; texte #FDFDFD / #9BAEC9 ; accent par matière : maths #7BC4FF, français #F2A7C3. Plus d'ardoise, de craie jaune ni de craie bleue de la maquette.
+Le nom du relecteur affiché dans la carte (« Fiche relue et validée par … ») est conservé tel quel : accord donné (Éric et Justine).

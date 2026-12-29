@@ -7,3 +7,6 @@ n8n/secrets*
 
 # Archive de design, ne pas committer
 docs/box-fonda-design.zip
+
+# Captures générées par docs/box-fonda-design/video/capture-fonda.mjs (vidéo FONDA-FLEX) : à régénérer, jamais commitées
+docs/box-fonda-design/video/captures/

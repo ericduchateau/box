@@ -2209,3 +2209,153 @@ describe('émission — seconde chance : seule la 1re soumission (compte=true) �
     assert.deepEqual(Object.keys(mesure.verrous), ['[2026,50,"set_fonda_resolution-problemes_nI_02","it01"]']);
   });
 });
+
+// ═══ Entrée Devoirs faits (?fonda=1&page=df) ═══════════════════════════════════════════
+// Page de la semaine pour le PC de la salle DF : niveau demandé à chaque élève ou binôme
+// (jamais mémorisé), lots de Maths et de Français ; défis comptés (ctx=df, niveau du
+// defi_id) ou, en jumelle &entrainement=1, paquets libres (rien n'est émis).
+const lotsDfAttendus = (iso, matiere, cal = CALENDRIER_REEL) => {
+  const sem = cal.semaines.find((x) => x.iso_week === iso);
+  return sem.entrees.filter((e) => e.bande === BANDE_MILIEU && e.matiere === matiere && e.statut === 'publie' && PUBLIES_CAL.has(e.set_id));
+};
+const hrefRelatif = (a) => a.href.slice(a.href.indexOf('?'));
+
+describe('?fonda=1&page=df — entrée Devoirs faits', () => {
+  test('sans niveau : sélecteur 6e–3e vers page=df, rien écrit en localStorage', async () => {
+    const ecritures = [];
+    global.localStorage = { getItem: () => '4e', setItem: (k, v) => ecritures.push([k, v]) };
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=df' });
+    delete global.localStorage;
+    const boutons = tousParClasse(root, 'fonda-niveau-picker__bouton');
+    assert.deepEqual(boutons.map((b) => b.textContent), ['6e', '5e', '4e', '3e'], 'le niveau mémorisé (4e) ne court-circuite pas le choix');
+    assert.deepEqual(boutons.map(hrefRelatif), ['6e', '5e', '4e', '3e'].map((n) => `?fonda=1&page=df&niveau=${n}`));
+    assert.ok(tousParTag(root, 'h2').some((h) => h.textContent === 'Devoirs faits — défis de la semaine'));
+    assert.deepEqual(ecritures, []);
+  });
+
+  test('niveau 5e : un bloc Maths puis Français ; chaque lot = défi compté (defi_id 5e, ctx=df) ; bouton suivant + calendrier', async () => {
+    const ecritures = [];
+    global.localStorage = { getItem: () => null, setItem: (k, v) => ecritures.push([k, v]) };
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=df&niveau=5e' });
+    delete global.localStorage;
+    assert.deepEqual(ecritures, [], 'PC partagé : rien mémorisé');
+    const blocs = tousParClasse(root, 'fonda-df-matiere');
+    assert.deepEqual(blocs.map((b) => b.children[0].textContent), ['Mathématiques', 'Français']);
+    ['maths', 'français'].forEach((matiere, i) => {
+      const attendus = lotsDfAttendus(REF.S45.iso, matiere);
+      const lots = tousParClasse(blocs[i], 'fonda-df-lot');
+      assert.equal(lots.length, attendus.length, matiere);
+      lots.forEach((a, k) => {
+        const e = attendus.find((x) => hrefRelatif(a).includes(`_${slugDe(x.notion_id)}_${x.palier}&`)) || attendus[k];
+        assert.equal(hrefRelatif(a), `?fonda=1&defi=defi_2026-w${REF.S45.iso}_5e_${slugDe(e.notion_id)}_${e.palier}&ctx=df`);
+      });
+      if (attendus.length === 0) assert.match(texteDe(blocs[i]), /Pas de défi de/);
+    });
+    const suivant = tousParClasse(root, 'fonda-df-suivant');
+    assert.equal(suivant.length, 1);
+    assert.equal(suivant[0].textContent, 'Élève ou binôme suivant');
+    assert.equal(hrefRelatif(suivant[0]), '?fonda=1&page=df');
+    assert.ok(tousParTag(root, 'a').some((a) => hrefRelatif(a) === '?fonda=1&page=calendrier&bande=c4-milieu&retour=df&niveau=5e'), 'lien calendrier avec retour');
+    assert.equal(tousParClasse(root, 'fonda-df-mode').length, 0, 'page comptée : pas de logo entraînement');
+  });
+
+  test('scénario MIXTE : lot de Maths lié, Français sans lot -> « Pas de défi de Français cette semaine. »', async () => {
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=df&niveau=4e', calendrier: CALENDRIER_MIXTE });
+    const blocs = tousParClasse(root, 'fonda-df-matiere');
+    const maths = tousParClasse(blocs[0], 'fonda-df-lot');
+    assert.equal(maths.length, 1);
+    assert.equal(hrefRelatif(maths[0]), `?fonda=1&defi=defi_2026-w${REF.S45.iso}_4e_grandeurs-mesures_nI&ctx=df`);
+    assert.equal(tousParClasse(blocs[1], 'fonda-df-lot').length, 0);
+    assert.equal(tousParClasse(blocs[1], 'fonda-df-vide')[0].textContent, 'Pas de défi de Français cette semaine.');
+  });
+
+  test('jumelle &entrainement=1 : même page, logo « Entraînement — non compté », lots en paquet libre (page=carte, df=niveau)', async () => {
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=df&niveau=4e&entrainement=1', calendrier: CALENDRIER_MIXTE });
+    assert.equal(tousParClasse(root, 'fonda-df-mode')[0].textContent, 'Entraînement — non compté');
+    const lot = tousParClasse(root, 'fonda-df-lot')[0];
+    assert.equal(hrefRelatif(lot), '?fonda=1&page=carte&set=set_fonda_grandeurs-mesures_nI_02&df=4e');
+    assert.ok(!/defi=|ctx=/.test(lot.href), 'aucun lien compté en entraînement');
+    assert.equal(hrefRelatif(tousParClasse(root, 'fonda-df-suivant')[0]), '?fonda=1&page=df&entrainement=1');
+    assert.ok(tousParTag(root, 'a').some((a) => hrefRelatif(a) === '?fonda=1&page=calendrier&bande=c4-milieu&retour=df&niveau=4e&entrainement=1'));
+    const choix = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=df&entrainement=1' });
+    assert.ok(tousParClasse(choix, 'fonda-niveau-picker__bouton').every((b) => /&entrainement=1$/.test(b.href)));
+  });
+
+  test('aucun lot pour le niveau : message, et toujours « Élève ou binôme suivant »', async () => {
+    const vide = JSON.parse(JSON.stringify(CALENDRIER_REEL));
+    vide.semaines.forEach((x) => { x.entrees = x.entrees.filter((e) => e.bande !== 'c3'); });
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=df&niveau=6e', calendrier: vide });
+    assert.match(texteDe(root), /Pas de défi programmé cette semaine pour ce niveau\./);
+    assert.equal(tousParClasse(root, 'fonda-df-suivant').length, 1);
+  });
+
+  test('vueDf (pure) : pendant les vacances, les lots de la reprise', () => {
+    const exp = obtenirExportsBootstrap();
+    global.window.FondaLiens = require('../engine/liens.js');
+    const vue = exp.vueDf({ calendrier: CALENDRIER_MIXTE, catalogue: CATALOGUE, referentiel: REFERENTIEL, niveau: '5e', maintenant: new Date('2026-10-27T10:00:00') });
+    assert.equal(vue.reprise, true);
+    assert.equal(vue.semaine.isoWeek, REF.S45.iso);
+    assert.deepEqual(vue.matieres.map((m) => [m.matiere, m.lots.length]), [['maths', 1], ['français', 0]]);
+    assert.equal(vue.matieres[0].lots[0].defiId, `defi_2026-w${REF.S45.iso}_5e_grandeurs-mesures_nI`);
+  });
+
+  test('calendrier ouvert depuis l\'entrée : bouton retour vers page=df (niveau et mode conservés)', async () => {
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=calendrier&bande=c4-milieu&retour=df&niveau=5e&entrainement=1' });
+    const retour = tousParTag(root, 'a').find((a) => a.textContent === '← Retour aux défis de la semaine');
+    assert.ok(retour);
+    assert.equal(hrefRelatif(retour), '?fonda=1&page=df&niveau=5e&entrainement=1');
+    const normal = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=calendrier' });
+    assert.ok(tousParTag(normal, 'a').some((a) => a.textContent === '← Notions de la semaine'), 'hors DF : inchangé');
+  });
+});
+
+describe('défi ouvert depuis l\'entrée DF (ctx=df)', () => {
+  test('compté : ctx df, niveau du defi_id même si un autre niveau est mémorisé (PC partagé)', async () => {
+    const st = creerStockage({ box_fonda_niveau: '4e' });
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: `${LIEN_S50}&ctx=df`, calendrier: CALENDRIER_REEL });
+      assert.equal(tousParClasse(root, 'fonda-df-badge__niveau')[0].textContent, 'Niveau 5e');
+      const haut = tousParTag(root, 'a').find((a) => a.textContent === '← Défis de la semaine');
+      assert.equal(hrefRelatif(haut), '?fonda=1&page=df&niveau=5e');
+      await repondre(root, '5,70');
+    });
+    assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, ctx: 'df', niveau: '5e' }]);
+  });
+
+  test('fin du lot : « Retour aux défis de la semaine » (même niveau) et « Élève ou binôme suivant »', async () => {
+    const st = creerStockage();
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: `${LIEN_S50}&ctx=df`, calendrier: CALENDRIER_REEL });
+      const n = require(`../data/lots/${SET_S50}.json`).cartes.length;
+      for (let i = 0; i < n; i += 1) {
+        await repondre(root, 'x');
+        const suiv = trouverBoutonParTexte(root, 'Carte suivante →');
+        if (suiv.style.display !== '') await repondre(root, 'x');
+        trouverBoutonParTexte(root, 'Carte suivante →').__click();
+        await attendreTicks();
+      }
+      assert.match(texteDe(root), /Paquet terminé/);
+      const liens = tousParTag(root, 'a');
+      assert.equal(hrefRelatif(liens.find((a) => a.textContent === '← Retour aux défis de la semaine')), '?fonda=1&page=df&niveau=5e');
+      assert.equal(hrefRelatif(liens.find((a) => a.textContent === 'Élève ou binôme suivant')), '?fonda=1&page=df');
+    });
+  });
+
+  test('hors DF : règle D2 inchangée (niveau mémorisé prioritaire), aucune navigation DF', async () => {
+    const st = creerStockage({ box_fonda_niveau: '4e' });
+    await avecStockage(st, async () => {
+      const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
+      assert.equal(tousParClasse(root, 'fonda-df-badge').length, 0);
+      await repondre(root, '5,70');
+    });
+    assert.equal(lireMesureV2(st).file[0].niveau, '4e');
+  });
+
+  test('paquet libre ouvert depuis la jumelle (df=4e) : logo entraînement, retour vers page=df&entrainement=1, pas d\'index', async () => {
+    const root = await demarrerBootstrap({ search: `?fonda=1&page=carte&set=${SET_S50}&df=4e` });
+    assert.equal(tousParClasse(root, 'fonda-df-badge__mode')[0].textContent, 'Entraînement — non compté');
+    const haut = tousParTag(root, 'a').find((a) => a.textContent === '← Défis de la semaine');
+    assert.equal(hrefRelatif(haut), '?fonda=1&page=df&niveau=4e&entrainement=1');
+    assert.ok(!tousParTag(root, 'a').some((a) => a.textContent === '← Toutes les notions'));
+  });
+});
