@@ -592,9 +592,13 @@
     root.innerHTML = '';
     root.appendChild(construireHeader());
 
-    // Entraînement libre (pas de niveau) : retour vers l'index des notions.
+    // Entraînement libre (pas de niveau) : retour vers l'index des notions — sauf s'il
+    // vient de l'entrée Devoirs faits, qui reprend la main (retour à ses deux lots).
     const libre = !(contexte && contexte.niveau);
-    if (libre) root.appendChild(construireLienIndex('← Toutes les notions'));
+    const df = retourDf(contexte);
+    if (df) root.appendChild(construireNavDf(df, false));
+    else if (libre) root.appendChild(construireLienIndex('← Toutes les notions'));
+    if (df) root.appendChild(construireBadgeDf(df));
 
     const titre = document.createElement('h2');
     titre.textContent = libre ? lot.notion : `Défi ${lot.notion} — niveau ${contexte.niveau}`;
@@ -623,7 +627,8 @@
       fin.className = 'fonda-message';
       fin.textContent = `Paquet terminé — ${lot.cartes.length} carte(s) vue(s).`;
       root.appendChild(fin);
-      if (libre) root.appendChild(construireLienIndex('← Toutes les notions'));
+      if (df) root.appendChild(construireNavDf(df, true));
+      else if (libre) root.appendChild(construireLienIndex('← Toutes les notions'));
     }
 
     function afficherCarteCourante() {
@@ -688,7 +693,8 @@
   }
 
   // --- Émission des tentatives (T3 evenements.js -> T5 emission.js) ----------------
-  // D2 niveau : box_fonda_niveau (sélecteur) s'il est valide, sinon celui du defi_id.
+  // D2 niveau : box_fonda_niveau (sélecteur) s'il est valide, sinon celui du defi_id ;
+  // en ctx=df (entrée Devoirs faits), toujours celui du defi_id.
   // D3 ctx : ?ctx= s'il est dans {df, maison, classe}, sinon « maison ».
   // D4 URL : window.BOX_CONFIG.WEBHOOK_FONDA_EVENTS ; absente -> mode dégradé (la file
   // reste en localStorage, rien n'est tenté). D5 : retrait de la file sur 2xx seulement
@@ -701,6 +707,9 @@
   }
 
   function niveauEmission(contexte) {
+    // Entrée Devoirs faits (PC partagé, binômes successifs) : le niveau du défi lancé,
+    // jamais celui qu'un binôme précédent a laissé en mémoire.
+    if (ctxEmission() === 'df' && contexte && NIVEAUX_EMISSION.includes(contexte.niveau)) return contexte.niveau;
     const memorise = lireNiveauMemorise();
     return NIVEAUX_EMISSION.includes(memorise) ? memorise : contexte.niveau;
   }
@@ -1062,9 +1071,8 @@
   }
 
   // Accueil : les 2 fiches de la semaine courante ; en vacances, celles de la reprise.
-  function notionsDeLaSemaine({ calendrier, catalogue, referentiel, bande, maintenant }) {
+  function semaineAffichee(calendrier, maintenant) {
     const etat = etatDuJour(calendrier, maintenant);
-    const ctx = contexteCases(catalogue, referentiel);
     let semaine = null;
     let reprise = false;
     if (etat.type === 'semaine') {
@@ -1076,6 +1084,12 @@
       reprise = !!semaine && semaine.du === etat.vacances.reprise;
       if (!reprise) semaine = null;
     }
+    return { etat, semaine, reprise };
+  }
+
+  function notionsDeLaSemaine({ calendrier, catalogue, referentiel, bande, maintenant }) {
+    const { etat, semaine, reprise } = semaineAffichee(calendrier, maintenant);
+    const ctx = contexteCases(catalogue, referentiel);
     return {
       bandeau: texteBandeau(etat),
       etat,
@@ -1257,7 +1271,12 @@
     const vue = construireVueCalendrier({ calendrier, catalogue, referentiel, bande, maintenant: new Date() });
     root.innerHTML = '';
     root.appendChild(construireHeader());
-    root.appendChild(lienRetour('← Notions de la semaine', {}));
+    if (param('retour') === 'df') {
+      const niveauDf = NIVEAUX_DEFAUT.includes(param('niveau')) ? param('niveau') : null;
+      root.appendChild(lienRetour('← Retour aux défis de la semaine', { page: 'df', niveau: niveauDf, entrainement: param('entrainement') === '1' ? '1' : null }));
+    } else {
+      root.appendChild(lienRetour('← Notions de la semaine', {}));
+    }
     root.appendChild(construireBandeau(vue.bandeau));
     const titre = el('h2', '', 'Calendrier des fondamentaux');
     root.appendChild(titre);
@@ -1311,6 +1330,165 @@
     root.appendChild(liens);
   }
 
+  // --- Entrée Devoirs faits (?fonda=1&page=df) ----------------------------------------
+  // Page unique de la semaine pour le PC de la salle DF : l'élève (ou le binôme) choisit
+  // son niveau, puis le lot de Maths ou de Français. Les lots ouverts d'ici sont de vrais
+  // défis (?defi=…&ctx=df : comptés, niveau du defi_id). Jumelle &entrainement=1 : même
+  // page, mêmes lots, mais en entraînement libre (page=carte, rien n'est émis). Aucune
+  // écriture en localStorage (PC partagé). Fin de lot : retour aux deux lots du niveau.
+
+  const MATIERES_DF = Object.freeze(['maths', 'français']);
+
+  // Vue PURE : lots publiés de la semaine affichée (courante, ou reprise après des
+  // vacances) pour ce niveau, groupés par matière (toujours maths puis français, même
+  // vides). Un lot = une entrée publiée ET au catalogue, avec son lien de défi.
+  function vueDf({ calendrier, catalogue, referentiel, niveau, maintenant }) {
+    const { etat, semaine, reprise } = semaineAffichee(calendrier, maintenant);
+    const { notions, publies } = contexteCases(catalogue, referentiel);
+    const entrees = semaine && Array.isArray(semaine.entrees)
+      ? semaine.entrees.filter((e) => window.FondaLiens.entreeConcerneNiveau(e, niveau)
+        && window.FondaLiens.entreeALien(e) && publies.has(e.set_id))
+      : [];
+    const liens = semaine && entrees.length > 0
+      ? window.FondaLiens.genererLiensNiveau({
+        niveau, annee: window.FondaLiens.anneeIsoDeLaSemaine(semaine.du), semaine: String(semaine.iso_week), entreesNiveau: entrees,
+      })
+      : [];
+    const parSet = new Map(entrees.map((e) => [e.set_id, e]));
+    const matieres = MATIERES_DF.map((matiere) => ({
+      matiere,
+      libelle: LIBELLES_MATIERE[matiere],
+      lots: liens
+        .filter((l) => parSet.get(l.setId) && parSet.get(l.setId).matiere === matiere)
+        .sort((a, b) => (ORDRE_PALIERS[a.palier] ?? 9) - (ORDRE_PALIERS[b.palier] ?? 9))
+        .map((l) => {
+          const n = notions.get(l.notionId) || {};
+          return {
+            defiId: l.defiId,
+            setId: l.setId,
+            notion: typeof n.libelle === 'string' && n.libelle ? n.libelle : l.notionId,
+            etoiles: l.palier === 'nF' ? '★★' : '★',
+            libellePalier: `palier ${PALIERS_LIBELLES[l.palier] || l.palier}`,
+          };
+        }),
+    }));
+    return {
+      bandeau: texteBandeau(etat),
+      reprise,
+      semaine: semaine ? { isoWeek: semaine.iso_week, plage: plageCourte(semaine.du, semaine.au) } : null,
+      matieres,
+    };
+  }
+
+  // Liens des lots : défi compté (ctx=df) ou, en entraînement, paquet libre marqué df=<niveau>
+  // (pour le retour). Le niveau n'est jamais lu dans l'URL au comptage : il vient du defi_id.
+  function hrefLotDf(lot, niveau, entrainement) {
+    if (entrainement) return `${hrefLot(lot.setId)}&df=${encodeURIComponent(niveau)}`;
+    const p = new URLSearchParams();
+    p.set('fonda', '1');
+    p.set('defi', lot.defiId);
+    p.set('ctx', 'df');
+    return `${window.location.pathname}?${p.toString()}`;
+  }
+
+  // Le paquet en cours vient-il de l'entrée DF ? { niveau, entrainement } ou null.
+  function retourDf(contexte) {
+    if (contexte && contexte.niveau && contexte.defiId && param('ctx') === 'df') {
+      return NIVEAUX_DEFAUT.includes(contexte.niveau) ? { niveau: contexte.niveau, entrainement: false } : null;
+    }
+    const n = param('df');
+    if ((!contexte || !contexte.niveau) && NIVEAUX_DEFAUT.includes(n)) return { niveau: n, entrainement: true };
+    return null;
+  }
+
+  function hrefDf({ niveau, entrainement }) {
+    return hrefFonda({ page: 'df', niveau, entrainement: entrainement ? '1' : null });
+  }
+
+  function construireBoutonSuivantDf(entrainement) {
+    const a = el('a', 'fonda-df-suivant', 'Élève ou binôme suivant');
+    a.href = hrefDf({ niveau: null, entrainement });
+    return a;
+  }
+
+  // Navigation dans un paquet ouvert depuis l'entrée DF (haut de page ou écran de fin).
+  function construireNavDf(df, fin) {
+    const nav = el('div', fin ? 'fonda-df-nav fonda-df-nav--fin' : 'fonda-df-nav');
+    const retour = el('a', fin ? 'fonda-df-retour' : 'fonda-header__back', fin ? '← Retour aux défis de la semaine' : '← Défis de la semaine');
+    retour.href = hrefDf(df);
+    nav.appendChild(retour);
+    if (fin) nav.appendChild(construireBoutonSuivantDf(df.entrainement));
+    return nav;
+  }
+
+  function construireBadgeDf(df) {
+    const b = el('p', 'fonda-df-badge');
+    b.appendChild(el('span', 'fonda-df-badge__niveau', `Niveau ${df.niveau}`));
+    if (df.entrainement) b.appendChild(el('span', 'fonda-df-badge__mode', 'Entraînement — non compté'));
+    return b;
+  }
+
+  function renderPageDf({ calendrier, catalogue, referentiel }) {
+    const root = racineFonda();
+    const entrainement = param('entrainement') === '1';
+    const niveau = param('niveau');
+    root.innerHTML = '';
+    root.appendChild(construireHeader());
+    if (entrainement) root.appendChild(el('p', 'fonda-df-mode', 'Entraînement — non compté'));
+    root.appendChild(el('h2', '', 'Devoirs faits — défis de la semaine'));
+
+    // Niveau demandé à chaque nouvel élève ou binôme ; jamais mémorisé (PC partagé).
+    if (!NIVEAUX_DEFAUT.includes(niveau)) {
+      const bloc = el('div', 'fonda-niveau-picker');
+      bloc.appendChild(el('p', 'fonda-niveau-picker__titre', 'Quel est ton niveau ?'));
+      const grille = el('div', 'fonda-niveau-picker__grille');
+      NIVEAUX_DEFAUT.forEach((n) => {
+        const a = el('a', 'fonda-niveau-picker__bouton', n);
+        a.href = hrefDf({ niveau: n, entrainement });
+        grille.appendChild(a);
+      });
+      bloc.appendChild(grille);
+      root.appendChild(bloc);
+      return;
+    }
+
+    const vue = vueDf({ calendrier, catalogue, referentiel, niveau, maintenant: new Date() });
+    let intro = `Niveau ${niveau}`;
+    if (vue.semaine) intro += vue.reprise ? ` · à la reprise — semaine ${vue.semaine.isoWeek} (${vue.semaine.plage})` : ` · semaine ${vue.semaine.isoWeek} (${vue.semaine.plage})`;
+    root.appendChild(el('p', 'fonda-df-intro', intro));
+
+    const aucun = vue.matieres.every((m) => m.lots.length === 0);
+    if (aucun) {
+      root.appendChild(el('p', 'fonda-message', 'Pas de défi programmé cette semaine pour ce niveau.'));
+    } else {
+      const grille = el('div', 'fonda-df-matieres');
+      vue.matieres.forEach((m) => {
+        const bloc = el('section', `fonda-df-matiere fonda-df-matiere--${m.matiere === 'maths' ? 'maths' : 'fr'}`);
+        bloc.appendChild(el('h3', 'fonda-df-matiere__titre', m.libelle));
+        if (m.lots.length === 0) {
+          bloc.appendChild(el('p', 'fonda-df-vide', `Pas de défi de ${m.libelle} cette semaine.`));
+        } else {
+          m.lots.forEach((lot) => {
+            const a = el('a', 'fonda-df-lot');
+            a.href = hrefLotDf(lot, niveau, entrainement);
+            const etoiles = el('span', 'fonda-df-lot__etoiles', lot.etoiles);
+            etoiles.setAttribute('aria-hidden', 'true');
+            a.append(el('span', 'fonda-df-lot__nom', lot.notion), etoiles, el('span', 'fonda-sr', ` ${lot.libellePalier}.`), el('span', 'fonda-df-lot__go', 'Commencer →'));
+            bloc.appendChild(a);
+          });
+        }
+        grille.appendChild(bloc);
+      });
+      root.appendChild(grille);
+    }
+    root.appendChild(construireBoutonSuivantDf(entrainement));
+    const liens = el('div', 'fonda-cal-liens');
+    liens.appendChild(lienRetour('Voir le calendrier', {
+      page: 'calendrier', bande: window.FondaLiens.bandeDuNiveau(niveau), retour: 'df', niveau, entrainement: entrainement ? '1' : null,
+    }));
+    root.appendChild(liens);
+  }
+
   async function chargerDonneesCalendrier() {
     return avecDelai(
       chargerDependancesCalendrier().then(() => Promise.all([
@@ -1334,10 +1512,11 @@
     // conforme -> message visible ; référentiel indisponible -> liste sur identifiants.
     // Accueil « Notions de la semaine » (?fonda=1 sans page ni défi) et page
     // d'affichage du calendrier : calendrier + catalogue + référentiel, ni lot.
-    if (param('page') === 'calendrier' || (!param('page') && !param('defi'))) {
+    if (param('page') === 'calendrier' || param('page') === 'df' || (!param('page') && !param('defi'))) {
       const donnees = await chargerDonneesCalendrier().catch(() => null);
       if (!donnees) { afficherMessage(racineFonda(), 'Calendrier indisponible pour le moment — réessaie plus tard.'); return; }
       if (param('page') === 'calendrier') renderPageCalendrier(donnees);
+      else if (param('page') === 'df') renderPageDf(donnees);
       else renderAccueil(donnees);
       return;
     }
@@ -1382,7 +1561,7 @@
     module.exports = {
       semaineCourante, cheminLot, badgeDepuisEntree, lotEstPubliable, chargerScript, obtenirMoteur, sriDepuisHex, avecDelai, lotEstBienForme,
       construireEntreesIndex, PALIERS_LIBELLES, hrefLot,
-      etatDuJour, texteBandeau, plageCourte, caseDepuisEntree, construireVueCalendrier, notionsDeLaSemaine,
+      etatDuJour, texteBandeau, plageCourte, caseDepuisEntree, construireVueCalendrier, notionsDeLaSemaine, vueDf,
     };
   }
 
