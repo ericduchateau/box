@@ -17,7 +17,7 @@ const { validerCalendrier } = require('./validate.js');
 
 const SCRIPT = path.join(__dirname, 'moteur-a.js');
 const DATA = path.join(__dirname, '..', 'data');
-const ENTREES = ['referentiel.json', 'catalogue-fonda.json', 'calendar.json'];
+const ENTREES = ['referentiel.json', 'catalogue-fonda.json', 'calendar.json', 'publics.json'];
 const SORTIES = ['calendar.json', 'coverage.json', 'dashboard.json', 'moteur-a-etat.json'];
 // Git isolé de la configuration de la machine (signature, hooks, identité).
 const ENV = {
@@ -51,7 +51,7 @@ describe('moteur-a.js — coquille d\'E/S (smoke-test)', () => {
     assert.match(r.stdout, /1 semaine\(s\) ajoutée\(s\)/);
     const ref = json(d, 'referentiel.json');
     const cal = json(d, 'calendar.json');
-    assert.deepEqual(validerCalendrier(cal, { referentiel: ref, catalogue: json(d, 'catalogue-fonda.json') }), { valide: true });
+    assert.deepEqual(validerCalendrier(cal, { referentiel: ref, catalogue: json(d, 'catalogue-fonda.json'), publics: json(d, 'publics.json') }), { valide: true });
     assert.equal(cal.semaines.at(-1).du, '2026-12-07');
     assert.ok(cal.semaines.at(-1).entrees.length > 0);
     assert.equal(json(d, 'coverage.json').notions.length, ref.notions.length);
@@ -93,6 +93,37 @@ describe('moteur-a.js — coquille d\'E/S (smoke-test)', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.equal(git('rev-list', '--count', 'HEAD'), '2');
     assert.deepEqual(git('show', '--name-only', '--format=', 'HEAD').split('\n').sort(), [...SORTIES].sort());
+  });
+
+  test('publics.json absent : échec (fail-closed), rien n\'est écrit', () => {
+    const d = dossier();
+    fs.unlinkSync(path.join(d, 'publics.json'));
+    const cal = fs.readFileSync(path.join(d, 'calendar.json'), 'utf8');
+    const r = lancer(d, '--aujourdhui', '2026-12-06');
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /publics\.json/);
+    assert.equal(fs.readFileSync(path.join(d, 'calendar.json'), 'utf8'), cal);
+    assert.deepEqual(SORTIES.filter((f) => f !== 'calendar.json' && fs.existsSync(path.join(d, f))), []);
+  });
+
+  test('phase 1 : un lot que le menu servirait à une bande qui l\'exclut fait échouer la passe, rien n\'est écrit', () => {
+    const a = dossier();
+    assert.equal(lancer(a, '--aujourdhui', '2026-12-06').status, 0);
+    const ajoutee = json(a, 'calendar.json').semaines.at(-1);
+    const servis = [...new Set(ajoutee.entrees.filter((e) => e.set_id).map((e) => e.set_id))];
+    assert.ok(servis.length > 0);
+    const b = dossier();
+    const publics = json(b, 'publics.json');
+    const bande = ajoutee.entrees.find((e) => e.set_id).bande;
+    publics.exclus[bande] = servis;
+    fs.writeFileSync(path.join(b, 'publics.json'), `${JSON.stringify(publics, null, 2)}\n`);
+    const deja = json(b, 'calendar.json').semaines.some((s) => s.entrees.some((e) => e.bande === bande && servis.includes(e.set_id)));
+    const cal = fs.readFileSync(path.join(b, 'calendar.json'), 'utf8');
+    const r = lancer(b, '--aujourdhui', '2026-12-06');
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, deja ? /calendar\.json invalide en entrée.*publics\.json/ : /calendar\.json produit invalide.*publics\.json/);
+    assert.equal(fs.readFileSync(path.join(b, 'calendar.json'), 'utf8'), cal);
+    assert.deepEqual(fs.readdirSync(b).filter((f) => f.endsWith('.tmp')), []);
   });
 
   test('arguments : --evenements obligatoire, argument inconnu refusé', () => {

@@ -1,0 +1,13 @@
+{
+  "schema": "publics-fonda/v1",
+  "note": "Affectation des lots par bande (décision d'Éric, 2026-12-29). reserves : lot servi uniquement à ces bandes (lots générés pour la 6e). exclus : lots jugés non adaptés à la bande par les relecteurs (Éric et Justine, 2026-12-29). Décision relue en PR, pas une propriété signée du lot.",
+  "reserves": {},
+  "exclus": {
+    "c3": [
+      "set_fonda_grandeurs-mesures_nI_01",
+      "set_fonda_nombres-fractions-relatifs_nI_03",
+      "set_fonda_proportionnalite_nI_02",
+      "set_fonda_resolution-problemes_nI_02"
+    ]
+  }
+}

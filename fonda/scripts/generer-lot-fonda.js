@@ -74,6 +74,7 @@ const MOTEUR = chargerMoteurNode(MOTEUR_GENERATION.version, MOTEUR_GENERATION.sh
 const OUTILS_MOTEUR = MOTEUR.outils;
 const { SCHEMA_LOT, validerLot: validerLotFonda, prochainSetId, decomposerSetId, slugDeNotion } = require('../engine/catalogue.js');
 const Journal = require('../engine/journal-set-ids.js');
+const Publics = require('../engine/publics.js');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -82,6 +83,7 @@ const LOTS_PUBLIES_DIR = path.join(ROOT, 'data', 'lots');
 const CATALOGUE_PATH = path.join(ROOT, 'data', 'catalogue-fonda.json');
 const SORTIE_DIR = path.join(ROOT, 'data', 'lots-fonda-calibration');
 const JOURNAL_PATH = path.join(ROOT, 'data', 'set_ids-journal.json');
+const PUBLICS_PATH = path.join(ROOT, 'data', 'publics.json');
 const JOURNAL_GIT = 'fonda/data/set_ids-journal.json';
 const REF_DESIGN = 'origin/design';
 
@@ -125,7 +127,30 @@ const LABEL_PALIER = { nI: 'Initial (accessible)', nF: 'Final (abouti)' };
 //    avant tout usage réel (ticket T6b, étape 1). Pas de texte caché ailleurs :
 //    ce qui est envoyé au modèle est EXACTEMENT ce qui suit.
 // ---------------------------------------------------------------------------
-function construirePrompt({ notion, palier, nCartes, contextesDejaUtilises, contextesAutresPaliers = [] }) {
+function construirePrompt({ notion, palier, nCartes, contextesDejaUtilises, contextesAutresPaliers = [], publicCible = null }) {
+  // Public de génération (phase 1 « lots 6e », décision d'Éric 2026-12-29) : null = prompt
+  // historique, OCTET POUR OCTET ; '6e' = amorces enonce_modele_6e + bornes du cycle 3.
+  if (publicCible !== null && publicCible !== '6e') throw new Error(`public de génération « ${publicCible} » non géré (6e seulement)`);
+  const sixieme = publicCible === '6e';
+  if (sixieme && !(Array.isArray(notion.enonce_modele_6e) && notion.enonce_modele_6e.length > 0)) {
+    throw new Error(`${notion.id} : enonce_modele_6e absent du référentiel — génération 6e impossible`);
+  }
+  const presentation = sixieme
+    ? 'pour des élèves qui ENTRENT EN 6e (dispositif Box-FONDA, savoirs fondamentaux transversaux — lot réservé aux classes de 6e, calibré sur les attendus de fin de CM2).'
+    : 'pour des élèves de collège français (dispositif Box-FONDA, savoirs fondamentaux transversaux — indépendant du niveau de classe précis).';
+  const amorce = sixieme
+    ? `- Exemples d'items de l'évaluation nationale de DÉBUT DE 6e, avec leur taux de réussite national (AMORCES D'INSPIRATION — ne jamais copier ni paraphraser à peine, juste pour calibrer le niveau de difficulté réel d'un élève qui entre en 6e) : ${notion.enonce_modele_6e.join(' / ')}`
+    : `- Exemple de type d'énoncé déjà rencontré dans les évaluations nationales (AMORCE D'INSPIRATION — ne jamais copier ni paraphraser à peine, juste pour calibrer le niveau de difficulté réel) : ${notion.enonce_modele.join(' / ')}`;
+  const blocPublic = sixieme ? `
+
+PUBLIC VISÉ : ÉLÈVES DE 6e (début de collège). Reste STRICTEMENT dans les attendus de fin de CM2 (cycle 3) :
+- nombres : entiers, nombres décimaux (jusqu'aux millièmes), fractions simples (demis, tiers, quarts, dixièmes, centièmes) et leur lien avec l'écriture décimale ;
+- calculs : les quatre opérations sur les entiers et les décimaux, calcul mental (multiplier ou diviser par 10, 100, 1 000 ; moitié, double) ;
+- grandeurs : longueurs, masses, contenances, durées, prix ; périmètre et aire du carré et du rectangle ; conversions entre unités usuelles ;
+- proportionnalité : situations de la vie courante (recettes, prix, quantités, échelle simple), y compris une distance parcourue à vitesse constante pendant une durée simple (demi-heure, quart d'heure), raisonnée sans formule ;
+- INTERDIT : nombres relatifs (négatifs), calcul littéral, puissances, équations, formule de la vitesse, pourcentages.
+Contextes et vocabulaire d'un enfant de 11 ans ; nombres simples à manipuler de tête ou à la main.` : '';
+
   const paliers = {
     nI: 'nI (Initial) : application DIRECTE de la notion — un seul geste, la règle ou la formule s\'applique sans détour sur les données telles qu\'elles sont données. Reste exigeant (jamais trivial), mais sans transfert ni étape cachée.',
     nF: 'nF (Final) : TRANSFERT RÉEL ou PLUSIEURS ÉTAPES — JAMAIS une simple application directe comme en nI. La carte doit exiger soit de combiner deux idées, soit de repérer une structure cachée, soit un contexte inhabituel qui empêche le réflexe mécanique. RÈGLE DE CONTRÔLE OBLIGATOIRE : si une carte nF se résout par exactement le même geste qu\'une carte nI, elle est mal calibrée — reformule-la avant de la proposer. Exemple de contraste (illustratif, pas un contenu à copier) : nI applique la règle directement sur la donnée fournie ; nF demande d\'abord de déduire une information intermédiaire, ou de reconnaître que la notion s\'applique dans une situation déguisée (vocabulaire différent, donnée superflue, contexte inhabituel) avant de pouvoir appliquer la règle.',
@@ -136,13 +161,13 @@ function construirePrompt({ notion, palier, nCartes, contextesDejaUtilises, cont
     ? `Contextes déjà utilisés pour cette notion (dans ce lot ET dans l'autre palier nI/nF), à NE PAS réutiliser et à ne pas reformuler à peine différemment : ${contextesInterdits.join(', ')}.`
     : 'Aucun contexte déjà utilisé pour cette notion (première génération, aucun palier précédent).';
 
-  return `Tu es un concepteur de fiches d'évaluation des savoirs fondamentaux pour des élèves de collège français (dispositif Box-FONDA, savoirs fondamentaux transversaux — indépendant du niveau de classe précis).
+  return `Tu es un concepteur de fiches d'évaluation des savoirs fondamentaux ${presentation}
 
 NOTION CIBLÉE
 - Identifiant : ${notion.id}
 - Intitulé : ${notion.libelle}
 - Micro-compétence évaluée : ${notion.micro_competence}
-- Exemple de type d'énoncé déjà rencontré dans les évaluations nationales (AMORCE D'INSPIRATION — ne jamais copier ni paraphraser à peine, juste pour calibrer le niveau de difficulté réel) : ${notion.enonce_modele.join(' / ')}
+${amorce}${blocPublic}
 
 PALIER DEMANDÉ POUR CETTE GÉNÉRATION : ${palier} — ${paliers[palier]}
 Toutes les cartes demandées ici doivent être de ce palier, pas l'autre.
@@ -552,11 +577,11 @@ function contextesAutrePalier(notion, palier) {
 // ---------------------------------------------------------------------------
 // 7. Orchestration — appelle le réseau (impure), enchaîne les étapes pures.
 // ---------------------------------------------------------------------------
-async function genererLotPourNotionPalier({ notion, palier, nCartes, contextesAutresPaliers = [], sequence = 1 }) {
+async function genererLotPourNotionPalier({ notion, palier, nCartes, contextesAutresPaliers = [], sequence = 1, publicCible = null }) {
   // Garde interne : l'exclusion ne dépend pas de l'appelant (genererReserve la vérifie déjà).
   if (estNotionExclue(notion.id)) throw new Error(`${notion.id} exclue de la génération automatique`);
   const contextesDejaUtilises = [];
-  const prompt = construirePrompt({ notion, palier, nCartes, contextesDejaUtilises, contextesAutresPaliers });
+  const prompt = construirePrompt({ notion, palier, nCartes, contextesDejaUtilises, contextesAutresPaliers, publicCible });
   const { texte: texteReponse, stopReason } = await appellerModeleClaude(prompt);
 
   // Signalé distinctement du cas générique "pas de JSON" : ici le modèle n'a
@@ -601,13 +626,26 @@ function analyserArgumentsCli(argv) {
     if (args.includes('--palier')) throw new Error('--palier : option en double');
     if (!args.includes('--reserver')) throw new Error('--palier : seulement avec --reserver');
   }
-  return { args, palier };
+  // --public CONSOMME sa valeur ; seul « 6e » existe (lot réservé à la bande c3, publics.json).
+  let publicCible = null;
+  const j = args.indexOf('--public');
+  if (j >= 0) {
+    publicCible = args[j + 1];
+    if (publicCible === undefined || publicCible.startsWith('--')) throw new Error('--public : valeur 6e attendue');
+    if (!Object.prototype.hasOwnProperty.call(Publics.BANDE_DU_PUBLIC, publicCible)) throw new Error(`--public : « ${publicCible} » inconnu (6e)`);
+    args.splice(j, 2);
+    if (args.includes('--public')) throw new Error('--public : option en double');
+    if (!args.includes('--reserver')) throw new Error('--public : seulement avec --reserver (la génération le relit dans publics.json)');
+  }
+  // Sans --public : forme de retour historique { args, palier } (contrat d'adaptateurs-production.test.js).
+  return publicCible === null ? { args, palier } : { args, palier, publicCible };
 }
 
 async function main() {
   let args;
   let palierDemande;
-  try { ({ args, palier: palierDemande } = analyserArgumentsCli(process.argv.slice(2))); } catch (e) { console.log(`Réservation refusée : ${e.message}`); process.exitCode = 1; return; }
+  let publicDemande;
+  try { ({ args, palier: palierDemande, publicCible: publicDemande } = analyserArgumentsCli(process.argv.slice(2))); } catch (e) { console.log(`Réservation refusée : ${e.message}`); process.exitCode = 1; return; }
   const nArg = args.find((a) => a.startsWith('--n='));
   const nCartes = nArg ? parseInt(nArg.slice(4), 10) : 6;
   const setIdArg = (args.find((a) => a.startsWith('--set-id=')) || '').slice(9);
@@ -616,7 +654,7 @@ async function main() {
   const notionIdsDemandes = args.filter((a) => !a.startsWith('--'));
 
   if (!reserver && !setIdArg) {
-    console.log('Usage :\n  node fonda/scripts/generer-lot-fonda.js --reserver <notion_id> [<notion_id> ...] [--palier nI|nF]\n  ANTHROPIC_API_KEY=... node fonda/scripts/generer-lot-fonda.js --set-id=<set_id> --ref=<ref> [--n=6]');
+    console.log('Usage :\n  node fonda/scripts/generer-lot-fonda.js --reserver <notion_id> [<notion_id> ...] [--palier nI|nF] [--public 6e]\n  ANTHROPIC_API_KEY=... node fonda/scripts/generer-lot-fonda.js --set-id=<set_id> --ref=<ref> [--n=6]');
     process.exitCode = 1;
     return;
   }
@@ -647,15 +685,46 @@ async function main() {
     const final = { schema: journal.schema, lignes: [...journal.lignes, ...nouvelles] };
     const v = Journal.validerJournal(final);
     if (!v.valide) throw new Error(v.erreurs.join(' ; '));
+    // --public : réservations ajoutées à publics.json AVANT toute écriture (tout ou rien).
+    let publicsFinal = null;
+    if (publicDemande) {
+      try {
+        publicsFinal = reserverPublic(JSON.parse(fs.readFileSync(PUBLICS_PATH, 'utf-8')), nouvelles.map((l) => l.set_id), publicDemande,
+          referentiel.notions.filter((n) => notionIdsDemandes.includes(n.id)));
+      } catch (e) { console.log(`Réservation refusée : ${e.message}`); process.exitCode = 1; return; }
+    }
     fs.writeFileSync(JOURNAL_PATH, JSON.stringify(final, null, 2) + '\n');
-    nouvelles.forEach((l) => console.log(`  ✓ réservé ${l.set_id}  ref=${l.ref}`));
-    console.log('Commit + PR vers design ; après fusion : --set-id=<set_id> --ref=<ref>.');
+    if (publicsFinal) fs.writeFileSync(PUBLICS_PATH, JSON.stringify(publicsFinal, null, 2) + '\n');
+    nouvelles.forEach((l) => console.log(`  ✓ réservé ${l.set_id}  ref=${l.ref}${publicDemande ? `  public=${publicDemande} (publics.json)` : ''}`));
+    console.log(`Commit${publicsFinal ? ' (journal + publics.json)' : ''} + PR vers design ; après fusion : --set-id=<set_id> --ref=<ref>.`);
     return;
   }
 
   // 2. GÉNÉRATION d'un set_id réservé.
   const r = await genererReserve({ setId: setIdArg, ref: refArg, nCartes, referentiel });
   if (!r.ok) process.exitCode = 1;
+}
+
+// Pur (testé) : publics.json après réservation des set_ids pour `publicCible`. Refuse une notion
+// sans enonce_modele_6e, un set_id déjà présent dans reserves ou exclus, ou un fichier invalide.
+function reserverPublic(publics, setIds, publicCible, notions) {
+  const bande = Publics.BANDE_DU_PUBLIC[publicCible];
+  if (!bande) throw new Error(`public « ${publicCible} » inconnu`);
+  const { BANDES } = require('../engine/liens.js');
+  const avant = Publics.validerPublics(publics, { bandes: BANDES });
+  if (!avant.valide) throw new Error(avant.erreurs.join(' ; '));
+  const sans = notions.filter((n) => !(Array.isArray(n.enonce_modele_6e) && n.enonce_modele_6e.length > 0)).map((n) => n.id);
+  if (sans.length) throw new Error(`enonce_modele_6e absent pour : ${sans.join(', ')}`);
+  const reserves = { ...publics.reserves };
+  for (const id of setIds) {
+    if (Object.prototype.hasOwnProperty.call(reserves, id)) throw new Error(`${id} déjà dans publics.json`);
+    if (Object.values(publics.exclus).some((l) => l.includes(id))) throw new Error(`${id} déjà exclu dans publics.json`);
+    reserves[id] = [bande];
+  }
+  const apres = { ...publics, reserves: Object.fromEntries(Object.entries(reserves).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) };
+  const v = Publics.validerPublics(apres, { bandes: BANDES });
+  if (!v.valide) throw new Error(v.erreurs.join(' ; '));
+  return apres;
 }
 
 // Génération d'UN set_id réservé — séquence complète, dépendances injectables
@@ -665,6 +734,7 @@ async function main() {
 async function genererReserve({ setId, ref, nCartes, referentiel }, deps = {}) {
   const d = {
     lireJournalDesign, lireJournalLocal, setIdsExistants, generer: genererLotPourNotionPalier,
+    lirePublics: () => JSON.parse(fs.readFileSync(PUBLICS_PATH, 'utf-8')),
     contextes: contextesAutrePalier, existe: fs.existsSync, ecrire: (p, t) => fs.writeFileSync(p, t, { flag: 'wx' }),
     preparer: (dir) => fs.mkdirSync(dir, { recursive: true }),
     log: (m) => console.log(m), sortieDir: SORTIE_DIR, ...deps,
@@ -684,13 +754,18 @@ async function genererReserve({ setId, ref, nCartes, referentiel }, deps = {}) {
   try { cible = notionDuSetId(setId, referentiel); } catch (e) { return arret(e.message); }
   const { notion, palier, sequence } = cible;
   if (estNotionExclue(notion.id)) return arret(`${notion.id} exclue de la génération automatique`);
+  let publicCible;
+  try { publicCible = Publics.publicDuSetId(setId, d.lirePublics()); } catch (e) { return arret(e.message); }
+  if (publicCible && !(Array.isArray(notion.enonce_modele_6e) && notion.enonce_modele_6e.length > 0)) {
+    return arret(`${notion.id} : enonce_modele_6e absent du référentiel — génération ${publicCible} impossible`);
+  }
   const notionIdsConnus = new Set(referentiel.notions.map((n) => n.id));
   const sortiePath = path.join(d.sortieDir, `${setId}.json`);
   if (d.existe(sortiePath)) return arret(`${path.relative(ROOT, sortiePath)} existe déjà — refus d'écraser`);
   try { d.preparer(d.sortieDir); } catch (e) { return arret(`dossier de sortie impossible à préparer : ${e.message}`); } // AVANT l'appel API
 
-  d.log(`\n=== ${setId} (${notion.id} / ${palier}, ${nCartes} cartes demandées) ===`);
-  const resultat = await d.generer({ notion, palier, nCartes, contextesAutresPaliers: d.contextes(notion, palier), sequence });
+  d.log(`\n=== ${setId} (${notion.id} / ${palier}, ${nCartes} cartes demandées${publicCible ? `, public ${publicCible}` : ''}) ===`);
+  const resultat = await d.generer({ notion, palier, nCartes, contextesAutresPaliers: d.contextes(notion, palier), sequence, ...(publicCible ? { publicCible } : {}) });
   if (!resultat.ok) {
     d.log(`  ✗ ${resultat.erreur}`);
     (resultat.rejets || []).forEach((x) => d.log(`    - carte ${x.index} rejetée : ${x.raison}`));
@@ -720,6 +795,8 @@ async function genererReserve({ setId, ref, nCartes, referentiel }, deps = {}) {
 
 module.exports = {
   analyserArgumentsCli,
+  reserverPublic,
+  publicDuSetId: Publics.publicDuSetId,
   estNotionExclue,
   NOTIONS_EXCLUES_FIGURES,
   construirePrompt,

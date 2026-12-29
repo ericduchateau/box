@@ -523,6 +523,7 @@ describe('A1 : generationRetenue conclut « généré » quand diagnostic-fonda 
     const r = await executerGraphe(GENWF, { corps: { set_id: SET, ref: FIXTURE.workflow_ia.ref }, executionId: '901', reponses: {
       [N.commit]: () => ok({ sha: t.commit }), [N.journal]: () => ok(gh('fonda/data/set_ids-journal.json', auCommit('fonda/data/set_ids-journal.json'))),
       [N.referentiel]: () => ok(gh('fonda/data/referentiel.json', auCommit('fonda/data/referentiel.json'))), [N.moteurs]: () => ok(gh('fonda/engine/moteurs.json', auCommit('fonda/engine/moteurs.json'))),
+      [N.publics]: () => ok(gh('fonda/data/publics.json', auCommit('fonda/data/publics.json'))),
       [N.existant]: () => ok({ files: [] }), [N.ia]: () => ok(FIXTURE.workflow_ia.reponse_ia),
       [N.deposer]: (q) => { const { metadonnees } = lireMultipart(q); return ok({ id: 'drv-lot', name: metadonnees.name, parents: metadonnees.parents, properties: metadonnees.properties }); },
       [N.relister]: () => ok({ files: [{ id: 'drv-lot' }] }),
