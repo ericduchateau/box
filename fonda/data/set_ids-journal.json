@@ -366,6 +366,12 @@
       "transition": "reserve",
       "le": "2026-12-30",
       "ref": "2026-12-30-1f8c817e5c46"
+    },
+    {
+      "set_id": "set_fonda_resolution-problemes_nI_03",
+      "transition": "publie",
+      "le": "2026-12-30T22:08:34.074Z",
+      "ref": "2026-12-30-3b3428c3570e:publie"
     }
   ]
 }
