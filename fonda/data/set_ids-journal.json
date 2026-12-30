@@ -378,6 +378,12 @@
       "transition": "publie",
       "le": "2026-12-30T22:34:45.065Z",
       "ref": "2026-12-30-60a1915d690b:publie"
+    },
+    {
+      "set_id": "set_fonda_proportionnalite_nI_03",
+      "transition": "publie",
+      "le": "2026-12-30T22:59:10.453Z",
+      "ref": "2026-12-30-1f8c817e5c46:publie"
     }
   ]
 }
