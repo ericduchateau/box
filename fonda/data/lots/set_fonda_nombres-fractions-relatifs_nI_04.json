@@ -1,0 +1,108 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_nombres-fractions-relatifs_nI_04",
+  "notion_id": "maths.nombres-fractions-relatifs",
+  "palier": "nI",
+  "matiere": "Mathématiques",
+  "notion": "Maîtriser nombres, fractions et relatifs",
+  "niveau": "Fondamentaux — Initial (accessible)",
+  "revue_carte_par_carte": true,
+  "nb_cartes": 6,
+  "date_creation": "2026-12-30",
+  "cartes": [
+    {
+      "item_id": "it01",
+      "numero": 1,
+      "question": "Lina a bu 0,7 de sa bouteille d'eau. Quelle fraction de la bouteille a-t-elle bue ?\nA. 7/10\nB. 7/100\nC. 1/7\nRéponds par une lettre.",
+      "reponse": "A",
+      "difficulte": "facile",
+      "palier": "nI",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "A"
+      ],
+      "contexte": "bouteille-fraction-dixiemes",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nI_04",
+      "notion_id": "maths.nombres-fractions-relatifs"
+    },
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "À l'école, quatre élèves ont sauté : 3,08 m ; 3,8 m ; 3,075 m ; 3,1 m. Quelle est la longueur du saut le plus long ?",
+      "reponse": "3,8 m",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "3,8 m",
+        "3,8"
+      ],
+      "contexte": "saut-en-longueur-comparaison",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nI_04",
+      "notion_id": "maths.nombres-fractions-relatifs",
+      "unite": "m"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Dans un jeu, on cherche le nombre mystère égal à 3 + 4/10 + 5/1000. Quel est ce nombre ?\nA. 3,45\nB. 3,045\nC. 3,405\nRéponds par une lettre.",
+      "reponse": "C",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "C"
+      ],
+      "contexte": "nombre-mystere-decomposition",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nI_04",
+      "notion_id": "maths.nombres-fractions-relatifs"
+    },
+    {
+      "item_id": "it04",
+      "numero": 4,
+      "question": "L'écran d'une balance de cuisine affiche 6,274 kg. Quel est le chiffre des centièmes dans ce nombre ?",
+      "reponse": "7",
+      "difficulte": "facile",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "7"
+      ],
+      "contexte": "balance-cuisine-chiffre-centiemes",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nI_04",
+      "notion_id": "maths.nombres-fractions-relatifs"
+    },
+    {
+      "item_id": "it05",
+      "numero": 5,
+      "question": "Mehdi tape 0,046 sur sa calculatrice, puis il multiplie ce nombre par 10. Quel résultat s'affiche ?\nA. 4,6\nB. 0,46\nC. 0,0046\nRéponds par une lettre.",
+      "reponse": "B",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "B"
+      ],
+      "contexte": "calculatrice-fois-dix",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nI_04",
+      "notion_id": "maths.nombres-fractions-relatifs"
+    },
+    {
+      "item_id": "it06",
+      "numero": 6,
+      "question": "Une fourmi mesure 7 mm. Écris sa longueur en centimètres, sous forme décimale.",
+      "reponse": "0,7 cm",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "0,7 cm",
+        "0,7"
+      ],
+      "contexte": "fourmi-conversion-mm-cm",
+      "set_id": "set_fonda_nombres-fractions-relatifs_nI_04",
+      "notion_id": "maths.nombres-fractions-relatifs",
+      "unite": "cm"
+    }
+  ]
+}

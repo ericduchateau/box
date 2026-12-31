@@ -384,6 +384,12 @@
       "transition": "publie",
       "le": "2026-12-30T22:59:10.453Z",
       "ref": "2026-12-30-1f8c817e5c46:publie"
+    },
+    {
+      "set_id": "set_fonda_nombres-fractions-relatifs_nI_04",
+      "transition": "publie",
+      "le": "2026-12-31T11:03:38.450Z",
+      "ref": "2026-12-30-8f133ab8c132:publie"
     }
   ]
 }
