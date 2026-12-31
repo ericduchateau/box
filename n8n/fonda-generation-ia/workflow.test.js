@@ -18,6 +18,12 @@ const crypto = require('crypto');
 const RACINE = path.join(__dirname, '..', '..');
 const EXPORT = path.join(__dirname, 'box-fonda-generation-ia.json');
 const WF = JSON.parse(fs.readFileSync(EXPORT, 'utf8'));
+// Phase 1 « lots 6e » (décision d'Éric, 2026-12-29) : export FIGÉ juste avant ce chantier. Les
+// gardes d'identité des chantiers précédents (2 ter, 2 quater) portent désormais sur lui ; le
+// delta de ce chantier est contrôlé littéralement au bloc 2 quinquies.
+const BASE_6E = '1f2ad79643d3daafd723b7de9c0ce63c17d44770';
+const OCTETS_AVANT_6E = require('child_process').execFileSync('git', ['show', `${BASE_6E}:n8n/fonda-generation-ia/box-fonda-generation-ia.json`], { cwd: path.join(__dirname, '..', '..'), maxBuffer: 64 * 1024 * 1024 });
+const WF_AVANT_6E = JSON.parse(OCTETS_AVANT_6E.toString('utf8'));
 const B = require('./construire-workflow.js');
 const L = require('../../fonda/scripts/liaison-generation.js');
 const C = require('../../fonda/engine/catalogue.js');
@@ -46,6 +52,7 @@ const contenuGithub = (chemin, texteOuOctets) => {
 const J = 'fonda/data/set_ids-journal.json';
 const R = 'fonda/data/referentiel.json';
 const MO = 'fonda/engine/moteurs.json';
+const PU = 'fonda/data/publics.json';
 
 // --- Simulateur d'exécution n8n (mode webhook, un item par nœud) -----------------------------
 // Expression n8n « ={{ … }} » évaluée dans un contexte nu avec $ et $json.
@@ -138,6 +145,7 @@ function reponsesNominales(sur = {}) {
     [N.journal]: () => contenuGithub(J, JSON.stringify(JOURNAL, null, 2) + '\n'),
     [N.referentiel]: () => contenuGithub(R, lireOctets(R)),
     [N.moteurs]: () => contenuGithub(MO, lireOctets(MO)),
+    [N.publics]: () => contenuGithub(PU, lireOctets(PU)),
     [N.existant]: () => ({ files: [] }),
     [N.ia]: () => FX.reponse_ia,
     [N.deposer]: (r) => { const { metadonnees } = lireMultipart(r); return { id: FX.fichier_drive_id, name: metadonnees.name, parents: metadonnees.parents, properties: metadonnees.properties }; },
@@ -209,10 +217,10 @@ describe('export : structure, inactif, sans pinData', () => {
     }
   });
   test('plafond de l\'API contents (1 Mo) : fichiers lus par le workflow sous 900 Ko (alerte précoce en CI)', () => {
-    for (const f of [J, R, MO]) assert.ok(lireOctets(f).length < 900 * 1024, `${f} approche 1 Mo : passer à l'API git/blobs avant`);
+    for (const f of [J, R, MO, PU]) assert.ok(lireOctets(f).length < 900 * 1024, `${f} approche 1 Mo : passer à l'API git/blobs avant`);
   });
   test('fichiers du dépôt lus par l\'API contents AU commit consigné (octets exacts)', () => {
-    for (const [nom, chemin] of [[N.journal, J], [N.referentiel, R], [N.moteurs, MO]]) {
+    for (const [nom, chemin] of [[N.journal, J], [N.referentiel, R], [N.moteurs, MO], [N.publics, PU]]) {
       assert.equal(noeud(nom).parameters.url, `={{ 'https://api.github.com/repos/ericduchateau/box/contents/${chemin}?ref=' + $('${N.fixer}').first().json.journal_commit }}`);
     }
   });
@@ -278,7 +286,7 @@ describe('code embarqué : identique au dépôt', () => {
         n += 1;
       }
     }
-    assert.equal(n, 11);
+    assert.equal(n, 12); // + publicDuSetId (phase 1 « lots 6e »)
   });
   test('moteur embarqué = dernier moteur du registre (version, sha256)', () => {
     const reg = JSON.parse(MOTEURS);
@@ -373,14 +381,14 @@ describe('export régénéré (intérim, CDC r9) : génération identique à l\'
   const ra = await executer(precedentBrut, { corps: CORPS, reponses: reponsesNominales() });
   const rb = await executer(WF, { corps: CORPS, reponses: reponsesNominales() });
   const sortieDe = (r) => r.runData[N.sortie][0].data.main[0][0].json;
-  test('seuls les modules catalogue et canonique diffèrent (nœuds, connexions et réglages inchangés)', () => {
+  test('seuls les modules catalogue et canonique diffèrent (nœuds, connexions et réglages inchangés) — export d\'avant « lots 6e »', () => {
     // Puis exclusion « documents composites » : la ligne du Set est remplacée littéralement dans
     // l'attendu (aucune regex élargie) ; tout autre octet reste comparé comme avant.
     const precedent = avecExclusionsCourantes(precedentBrut);
-    assert.deepEqual(WF.nodes.map((n) => n.name), precedent.nodes.map((n) => n.name));
-    assert.deepEqual(WF.connections, precedent.connections);
-    assert.deepEqual(WF.settings, precedent.settings);
-    for (const n of WF.nodes) {
+    assert.deepEqual(WF_AVANT_6E.nodes.map((n) => n.name), precedent.nodes.map((n) => n.name));
+    assert.deepEqual(WF_AVANT_6E.connections, precedent.connections);
+    assert.deepEqual(WF_AVANT_6E.settings, precedent.settings);
+    for (const n of WF_AVANT_6E.nodes) {
       const a = precedent.nodes.find((x) => x.name === n.name);
       const sans = (code) => (code || '').replace(/\/\/ >>> MODULE fonda\/engine\/(catalogue|canonique)\.js [\s\S]*?\/\/ <<< MODULE fonda\/engine\/\1\.js/g, '<module $1>');
       assert.equal(sans(n.parameters.jsCode), sans(a.parameters.jsCode), n.name);
@@ -420,7 +428,7 @@ describe('exclusion documents composites : export = export d\'avant le chantier,
     assert.equal(occurrences(texte, apres), 0, 'nouvelle séquence : 0 occurrence avant remplacement');
     return Buffer.from(texte.replace(avant, () => apres), 'utf8');
   })();
-  const octetsActuels = fs.readFileSync(EXPORT);
+  const octetsActuels = OCTETS_AVANT_6E; // export d'avant « lots 6e » (le delta 6e : bloc 2 quinquies)
   test('OCTETS : fichier commité = export figé après l\'unique remplacement littéral (contrôle primaire)', () => {
     assert.ok(octetsActuels.equals(octetsAttendus), `export ≠ attendu octet pour octet (${octetsActuels.length} vs ${octetsAttendus.length} octets)`);
   });
@@ -446,7 +454,7 @@ describe('exclusion documents composites : export = export d\'avant le chantier,
     assert.deepEqual([...G.NOTIONS_EXCLUES_FIGURES], IDS_EXCLUES);
   });
   test('objet complet identique après le seul remplacement littéral (contrôle secondaire)', () => {
-    assert.deepEqual(WF, avecExclusionsCourantes(exportAvant));
+    assert.deepEqual(WF_AVANT_6E, avecExclusionsCourantes(exportAvant));
   });
   test('la ligne embarquée est celle du Set du dépôt, une seule fois, dans « Preparer generation » seulement', () => {
     const ligne = ligneExclues([...G.NOTIONS_EXCLUES_FIGURES]);
@@ -457,7 +465,7 @@ describe('exclusion documents composites : export = export d\'avant le chantier,
   });
   test('le garde-fou rejette toute autre mutation (témoins)', () => {
     const attendu = avecExclusionsCourantes(exportAvant);
-    const muter = (f) => { const x = structuredClone(WF); f(x); return x; };
+    const muter = (f) => { const x = structuredClone(WF_AVANT_6E); f(x); return x; };
     const prep = (x) => x.nodes.find((n) => n.name === N.preparer);
     const autre = (x) => x.nodes.find((n) => n.name !== N.preparer && n.parameters.jsCode);
     const mutations = [
@@ -470,6 +478,130 @@ describe('exclusion documents composites : export = export d\'avant le chantier,
       ['identité du workflow', (x) => { x.id = 'autre'; }],
     ];
     for (const [nom, f] of mutations) assert.throws(() => assert.deepEqual(muter(f), attendu), assert.AssertionError, nom);
+  });
+});
+
+// --- 2 quinquies. Phase 1 « lots 6e » : export = export d'avant, à ces seuls changements près ------
+// Delta admis, construit LITTÉRALEMENT sur l'export figé (BASE_6E) : (1) un nœud « Lire publics »
+// (même forme que « Lire moteurs », fichier fonda/data/publics.json) inséré après « Lire moteurs »,
+// les nœuds suivants décalés d'un cran (220) ; (2) chaîne linéaire refaite ; (3) dans « Preparer
+// generation » SEULEMENT : le bloc FONCTION publicDuSetId après celui de notionDuSetId, et la
+// projection G3 + l'appel du prompt remplacés. Tout autre octet est comparé tel quel.
+describe('lots 6e : export = export d\'avant, au seul delta littéral près ; comportement', async () => {
+  const PREP_AVANT = `const notionG3 = {
+  id: notion.id, libelle: notion.libelle, matiere: notion.matiere, axe: notion.axe,
+  micro_competence: notion.micro_competence, enonce_modele: notion.enonce_modele,
+};
+const prompt = construirePrompt({ notion: notionG3, palier, nCartes: CONFIG.nCartes, contextesDejaUtilises: [], contextesAutresPaliers: [] });`;
+  const PREP_APRES = `// Public de génération (phase 1 « lots 6e ») : relu dans publics.json au commit consigné,
+// jamais transmis par l'appelant. Réservé à c3 -> amorces enonce_modele_6e (seules) ; sinon
+// notion et prompt strictement identiques à avant.
+const publicCible = publicDuSetId(entree.set_id, JSON.parse(fichierDepot(${JSON.stringify(N.publics)}, 'fonda/data/publics.json').texte));
+const notionG3 = {
+  id: notion.id, libelle: notion.libelle, matiere: notion.matiere, axe: notion.axe,
+  micro_competence: notion.micro_competence, enonce_modele: notion.enonce_modele,
+};
+if (publicCible) notionG3.enonce_modele_6e = notion.enonce_modele_6e;
+const prompt = construirePrompt({ notion: notionG3, palier, nCartes: CONFIG.nCartes, contextesDejaUtilises: [], contextesAutresPaliers: [], ...(publicCible ? { publicCible } : {}) });`;
+  const occurrences = (texte, motif) => texte.split(motif).length - 1;
+  function attendu6e(avant) {
+    const x = structuredClone(avant);
+    const i = x.nodes.findIndex((n) => n.name === N.moteurs);
+    assert.ok(i >= 0 && !x.nodes.some((n) => n.name === N.publics));
+    const lecture = structuredClone(x.nodes[i]);
+    lecture.name = N.publics;
+    lecture.id = B.construireWorkflow().nodes.find((n) => n.name === N.publics).id;
+    assert.equal(occurrences(lecture.parameters.url, 'fonda/engine/moteurs.json'), 1);
+    lecture.parameters.url = lecture.parameters.url.replace('fonda/engine/moteurs.json', 'fonda/data/publics.json');
+    x.nodes.splice(i + 1, 0, lecture);
+    x.nodes.forEach((n, k) => { if (k > i) n.position = [n.position[0] + 220, n.position[1]]; });
+    lecture.position = [x.nodes[i].position[0] + 220, x.nodes[i].position[1]];
+    const suivant = x.connections[N.moteurs].main[0][0].node;
+    x.connections[N.moteurs] = { main: [[{ node: N.publics, type: 'main', index: 0 }]] };
+    x.connections[N.publics] = { main: [[{ node: suivant, type: 'main', index: 0 }]] };
+    // Clés de connexions dans l'ordre des nœuds (sérialisation : octets comparés).
+    x.connections = Object.fromEntries(x.nodes.filter((n) => x.connections[n.name]).map((n) => [n.name, x.connections[n.name]]));
+    assert.equal(Object.keys(x.connections).length, Object.keys(avant.connections).length + 1);
+    const prep = x.nodes.find((n) => n.name === N.preparer);
+    const finNotion = '// <<< FONCTION notionDuSetId';
+    assert.equal(occurrences(prep.parameters.jsCode, finNotion), 1);
+    assert.equal(occurrences(prep.parameters.jsCode, PREP_AVANT), 1);
+    const blocPublic = `// >>> FONCTION fonda/scripts/generer-lot-fonda.js publicDuSetId (copie exacte)\n${G.publicDuSetId.toString()}\n// <<< FONCTION publicDuSetId`;
+    prep.parameters.jsCode = prep.parameters.jsCode.replace(finNotion, () => `${finNotion}\n\n${blocPublic}`).replace(PREP_AVANT, () => PREP_APRES);
+    return x;
+  }
+  // construirePrompt a changé (paramètre publicCible) : son bloc FONCTION est remplacé par le
+  // courant — sa compatibilité octet pour octet SANS public est prouvée ci-dessous par exécution
+  // et dans generer-lot-fonda.test.js (prompt identique à l'ancien pour chaque notion et palier).
+  const avecPromptCourant = (x) => {
+    const y = structuredClone(x);
+    const prep = y.nodes.find((n) => n.name === N.preparer);
+    const re = /\/\/ >>> FONCTION fonda\/scripts\/generer-lot-fonda\.js construirePrompt \(copie exacte\)\n[\s\S]*?\n\/\/ <<< FONCTION construirePrompt/;
+    assert.equal((prep.parameters.jsCode.match(new RegExp(re.source, 'g')) || []).length, 1);
+    prep.parameters.jsCode = prep.parameters.jsCode.replace(re, () => `// >>> FONCTION fonda/scripts/generer-lot-fonda.js construirePrompt (copie exacte)\n${G.construirePrompt.toString()}\n// <<< FONCTION construirePrompt`);
+    return y;
+  };
+  const attendu = avecPromptCourant(attendu6e(WF_AVANT_6E));
+  test('OCTETS : export commité = export d\'avant + delta littéral (contrôle primaire)', () => {
+    assert.ok(fs.readFileSync(EXPORT).equals(Buffer.from(JSON.stringify(attendu, null, 2) + '\n', 'utf8')), 'export ≠ attendu octet pour octet');
+  });
+  test('seuls « Lire publics » (nouveau) et « Preparer generation » diffèrent ; autres nœuds identiques hors position', () => {
+    const noms = WF.nodes.map((n) => n.name);
+    assert.deepEqual(noms.filter((n) => !WF_AVANT_6E.nodes.some((a) => a.name === n)), [N.publics]);
+    for (const n of WF.nodes.filter((y) => y.name !== N.publics && y.name !== N.preparer)) {
+      const a = WF_AVANT_6E.nodes.find((y) => y.name === n.name);
+      assert.deepEqual({ ...n, position: undefined }, { ...a, position: undefined }, n.name);
+    }
+    assert.equal(noms.indexOf(N.publics), noms.indexOf(N.moteurs) + 1);
+    assert.deepEqual(WF.settings, WF_AVANT_6E.settings);
+  });
+  // Exécutions : sans réservation, génération IDENTIQUE à l'export d'avant ; réservée c3 -> 6e.
+  const reservee = (reserves) => reponsesNominales({ [N.publics]: () => contenuGithub(PU, JSON.stringify({ schema: 'publics-fonda/v1', reserves, exclus: {} }, null, 2) + '\n') });
+  const ra = await executer(WF_AVANT_6E, { corps: CORPS, reponses: reponsesNominales() });
+  const rb = await executer(WF, { corps: CORPS, reponses: reponsesNominales() });
+  const r6 = await executer(WF, { corps: CORPS, reponses: reservee({ [FX.set_id]: ['c3'] }) });
+  const sortieDe = (r) => r.runData[N.sortie][0].data.main[0][0].json;
+  test('sans réservation : même requête au modèle, mêmes octets déposés, même sortie qu\'avant', () => {
+    assert.equal(ra.status, 'success', ra.erreur);
+    assert.equal(rb.status, 'success', rb.erreur);
+    assert.equal(rb.requetes[N.ia].jsonBody, ra.requetes[N.ia].jsonBody);
+    assert.equal(lireMultipart(rb.requetes[N.deposer]).contenu, lireMultipart(ra.requetes[N.deposer]).contenu);
+    assert.deepEqual(sortieDe(rb), sortieDe(ra));
+    assert.deepEqual(rb.sorties[N.preparer][0].json.notion, ra.sorties[N.preparer][0].json.notion);
+  });
+  test('réservé à c3 : prompt 6e (amorces 6e seules), projection G3 + enonce_modele_6e, dépôt réussi', () => {
+    assert.equal(r6.status, 'success', r6.erreur);
+    const notion = JSON.parse(REFERENTIEL).notions.find((n) => C.slugDeNotion(n.id) === C.decomposerSetId(FX.set_id).slug);
+    assert.ok(Array.isArray(notion.enonce_modele_6e), `${notion.id} : fixture sur une notion à amorces 6e`);
+    const proj = { id: notion.id, libelle: notion.libelle, matiere: notion.matiere, axe: notion.axe, micro_competence: notion.micro_competence, enonce_modele: notion.enonce_modele, enonce_modele_6e: notion.enonce_modele_6e };
+    assert.deepEqual(r6.sorties[N.preparer][0].json.notion, proj);
+    const contenu = JSON.parse(r6.requetes[N.ia].jsonBody).messages[0].content;
+    assert.equal(contenu, G.construirePrompt({ notion: proj, palier: 'nI', nCartes: B.CONFIG.nCartes, contextesDejaUtilises: [], contextesAutresPaliers: [], publicCible: '6e' }));
+    assert.match(contenu, /PUBLIC VISÉ : ÉLÈVES DE 6e/);
+    assert.notEqual(contenu, JSON.parse(rb.requetes[N.ia].jsonBody).messages[0].content);
+  });
+  for (const [nom, reponse, motif] of [
+    ['publics.json mal formé', () => contenuGithub(PU, '{"schema":"x"}\n'), /publics\.json/],
+    ['publics.json : autre chemin renvoyé', () => contenuGithub('fonda/data/autre.json', lireOctets(PU)), /fonda\/data\/publics\.json attendu/],
+    ['réservation sans public de génération', () => contenuGithub(PU, JSON.stringify({ schema: 'publics-fonda/v1', reserves: { [FX.set_id]: ['c3', 'c4-fin'] }, exclus: {} })), /sans public de génération/],
+  ]) {
+    test(`refus dans « Preparer generation », aucun appel au modèle : ${nom}`, async () => {
+      const r = await executer(WF, { corps: CORPS, reponses: reponsesNominales({ [N.publics]: reponse }) });
+      assert.equal(r.status, 'error');
+      assert.equal(r.noeudErreur, N.preparer);
+      assert.match(r.erreur, motif);
+      assert.equal(r.requetes[N.ia], undefined);
+      assert.equal(r.requetes[N.deposer], undefined);
+    });
+  }
+  test('réservé 6e sur une notion sans enonce_modele_6e : refus avant le modèle', async () => {
+    const setId = 'set_fonda_lexique_nI_50';
+    const journal = { schema: 'set-ids-journal/v1', lignes: [{ set_id: setId, transition: 'reserve', le: '2026-10-20', ref: FX.ref }] };
+    const r = await executer(WF, { corps: { set_id: setId, ref: FX.ref }, reponses: { ...reservee({ [setId]: ['c3'] }), [N.journal]: () => contenuGithub(J, JSON.stringify(journal)) } });
+    assert.equal(r.status, 'error');
+    assert.equal(r.noeudErreur, N.preparer);
+    assert.match(r.erreur, /enonce_modele_6e absent/);
+    assert.equal(r.requetes[N.ia], undefined);
   });
 });
 

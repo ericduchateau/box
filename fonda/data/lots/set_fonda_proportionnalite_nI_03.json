@@ -1,0 +1,80 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_proportionnalite_nI_03",
+  "notion_id": "maths.proportionnalite",
+  "palier": "nI",
+  "matiere": "Mathématiques",
+  "notion": "Raisonner avec proportionnalité et pourcentages",
+  "niveau": "Fondamentaux — Initial (accessible)",
+  "revue_carte_par_carte": true,
+  "nb_cartes": 4,
+  "date_creation": "2026-12-30",
+  "cartes": [
+    {
+      "item_id": "it01",
+      "numero": 1,
+      "question": "Au marché, le kilo de cerises coûte 6 €. Quel est le prix de 5 kg de cerises ?",
+      "reponse": "30 €",
+      "difficulte": "facile",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "30 €",
+        "30"
+      ],
+      "contexte": "cerises-prix-au-kilo",
+      "set_id": "set_fonda_proportionnalite_nI_03",
+      "notion_id": "maths.proportionnalite",
+      "unite": "€"
+    },
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "Pour 6 personnes, une recette utilise 300 g de riz. Combien de grammes de riz faut-il pour 18 personnes ?",
+      "reponse": "900 g",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "900 g",
+        "900"
+      ],
+      "contexte": "riz-recette-coefficient",
+      "set_id": "set_fonda_proportionnalite_nI_03",
+      "notion_id": "maths.proportionnalite",
+      "unite": "g"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Sur le plan d'une école, 1 cm représente 5 m dans la réalité. La cour mesure 7 cm sur le plan. Quelle est sa longueur réelle ?",
+      "reponse": "35 m",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "35 m",
+        "35"
+      ],
+      "contexte": "plan-ecole-echelle",
+      "set_id": "set_fonda_proportionnalite_nI_03",
+      "notion_id": "maths.proportionnalite",
+      "unite": "m"
+    },
+    {
+      "item_id": "it04",
+      "numero": 4,
+      "question": "Quelle situation est proportionnelle ?\nA. L'âge d'un enfant et sa taille.\nB. Le nombre de tickets de cinéma identiques achetés et le prix total à payer.\nC. La pointure d'un enfant et son âge.\nRéponds par une lettre.",
+      "reponse": "B",
+      "difficulte": "facile",
+      "palier": "nI",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "B"
+      ],
+      "contexte": "cinema-situation-proportionnelle",
+      "set_id": "set_fonda_proportionnalite_nI_03",
+      "notion_id": "maths.proportionnalite"
+    }
+  ]
+}

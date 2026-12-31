@@ -474,7 +474,7 @@ async function main(argv = process.argv.slice(2)) {
       lancer: lancerProduction, n8nActifs: () => n8nActifsProduction(), afficher: (t) => console.log(t), consigner: consignerFichier(branche),
       terminal: () => ({ stdin: process.stdin.isTTY === true, stdout: process.stdout.isTTY === true }),
       dormir: (ms) => new Promise((res) => setTimeout(res, ms)), maintenant: () => Date.now(),
-      attenteGenerationMs: 10 * 60 * 1000, pasAttenteMs: 15 * 1000, delaiDiagnosticMs: 2 * 60 * 1000,
+      attenteGenerationMs: 10 * 60 * 1000, pasAttenteMs: 15 * 1000, delaiDiagnosticMs: 5 * 60 * 1000,
     });
     // Code ≠ 0 dès qu'un lot est stoppé, le batch arrêté ou le push non vérifié.
     process.exitCode = r.ok ? 0 : 1;

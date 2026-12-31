@@ -121,6 +121,13 @@ function validateNotionFields(n) {
   assert(PRIORITES.has(n.priorite_initiale), `priorite_initiale "${n.priorite_initiale}" invalide (attendu: ${[...PRIORITES].join(' | ')})`);
 
   assert(isInt(n.frequence_base_semaines) && n.frequence_base_semaines > 0, 'frequence_base_semaines doit être un entier positif');
+
+  // Facultatif (phase 1 « lots 6e ») : s'il est présent, le générateur --public 6e s'en sert
+  // comme SEULES amorces — tableau non vide de chaînes non vides.
+  if (n.enonce_modele_6e !== undefined) {
+    assert(isArray(n.enonce_modele_6e) && n.enonce_modele_6e.length > 0 && n.enonce_modele_6e.every(isNonEmptyString),
+      'enonce_modele_6e doit être un tableau non vide de chaînes non vides');
+  }
 }
 
 /**
@@ -190,13 +197,23 @@ const seChevauchent = (a, b) => a[0] <= b[1] && b[0] <= a[1];
  * (même notion, même palier) ; une entrée planifiée n'a pas de set_id.
  * @returns {{ valide: true } | { valide: false, erreurs: string[] }}
  */
-function validerCalendrier(cal, { referentiel, catalogue } = {}) {
+// `publics` (fonda/data/publics.json, publics-fonda/v1) : FACULTATIF ici (front) ; exigé par le
+// CLI et le Moteur A. Fourni, il est validé puis appliqué : aucun lot servi à une bande pour
+// laquelle il est exclu, ni hors des bandes auxquelles il est réservé.
+function validerCalendrier(cal, { referentiel, catalogue, publics } = {}) {
   const { BANDES, NOTIONS_EXCLUES_FIGURES } = sourcesCalendrier();
   const erreurs = [];
   const verifier = (fn) => { try { fn(); } catch (e) { erreurs.push(e.message); } };
   const notions = new Map(((referentiel && referentiel.notions) || []).map((n) => [n.id, n]));
   const publies = new Map(((catalogue && catalogue.lots) || []).map((l) => [l.set_id, l]));
   const c = cal || {};
+  let reglesPubliques = null;
+  if (publics !== undefined) {
+    const P = require('../engine/publics.js');
+    const v = P.validerPublics(publics, { bandes: BANDES });
+    if (!v.valide) return { valide: false, erreurs: v.erreurs };
+    reglesPubliques = (setId, bande) => P.refusPourBande(setId, bande, publics);
+  }
 
   verifier(() => {
     assert(c.version === 2, '"version" doit valoir 2');
@@ -303,6 +320,8 @@ function validerCalendrier(cal, { referentiel, catalogue } = {}) {
         assert(lot, `${oe} : set_id "${e.set_id}" non publié au catalogue`);
         assert(lot.notion_id === e.notion_id && lot.palier === e.palier,
           `${oe} : set_id "${e.set_id}" publié pour ${lot.notion_id}/${lot.palier}, pas ${e.notion_id}/${e.palier}`);
+        const refus = reglesPubliques && reglesPubliques(e.set_id, e.bande);
+        assert(!refus, `${oe} : ${refus} (publics.json)`);
       }
       const cle = `${e.bande}|${e.matiere}`;
       assert(!matieresParBande.has(cle), `${oe} : deux entrées ${e.matiere} pour la bande ${e.bande} la même semaine`);
@@ -475,8 +494,9 @@ function cli({ fs, path, dirname }) {
     const data = readJson(path.join(DATA_DIR, 'calendar.json'));
     const referentiel = readJson(path.join(DATA_DIR, 'referentiel.json'));
     const catalogue = readJson(path.join(DATA_DIR, 'catalogue-fonda.json'));
-    const r = validerCalendrier(data, { referentiel, catalogue });
-    check('calendar.json : schéma v2, référentiel et catalogue publié', () => {
+    const publics = readJson(path.join(DATA_DIR, 'publics.json'));
+    const r = validerCalendrier(data, { referentiel, catalogue, publics });
+    check('calendar.json : schéma v2, référentiel, catalogue publié et publics par bande', () => {
       assert(r.valide, (r.erreurs || []).join(' ; '));
     });
   }

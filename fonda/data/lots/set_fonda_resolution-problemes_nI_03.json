@@ -1,0 +1,84 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_resolution-problemes_nI_03",
+  "notion_id": "maths.resolution-problemes",
+  "palier": "nI",
+  "matiere": "Mathématiques",
+  "notion": "Résoudre un problème à plusieurs étapes",
+  "niveau": "Fondamentaux — Initial (accessible)",
+  "revue_carte_par_carte": true,
+  "nb_cartes": 4,
+  "date_creation": "2026-12-30",
+  "cartes": [
+    {
+      "item_id": "it01",
+      "numero": 1,
+      "question": "Inès achète 4 cahiers à 2,50 € l'un et un stylo à 1,50 €. Elle paie avec un billet de 20 €. Combien la vendeuse lui rend-elle ?",
+      "reponse": "8,50 €",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "8,50 €",
+        "8,5 €",
+        "8,50",
+        "8,5"
+      ],
+      "contexte": "papeterie-monnaie-cahiers-stylo",
+      "set_id": "set_fonda_resolution-problemes_nI_03",
+      "notion_id": "maths.resolution-problemes",
+      "unite": "€"
+    },
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "Un randonneur marche toujours au même rythme : 5 km en 1 heure. Il marche 2 heures le matin, puis une demi-heure l'après-midi. Quelle distance parcourt-il en tout ?",
+      "reponse": "12,5 km",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "12,5 km",
+        "12,5"
+      ],
+      "contexte": "randonnee-distance-matin-apres-midi",
+      "set_id": "set_fonda_resolution-problemes_nI_03",
+      "notion_id": "maths.resolution-problemes",
+      "unite": "km"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Pour faire un gâteau, Paul utilise 250 g de farine. Il fait 3 gâteaux. Il avait un paquet de 1 kg de farine. Combien de grammes de farine lui reste-t-il ?",
+      "reponse": "250 g",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "250 g",
+        "250"
+      ],
+      "contexte": "patisserie-farine-restante",
+      "set_id": "set_fonda_resolution-problemes_nI_03",
+      "notion_id": "maths.resolution-problemes",
+      "unite": "g"
+    },
+    {
+      "item_id": "it04",
+      "numero": 4,
+      "question": "Un jardin a la forme d'un rectangle de 8 m de long et de 5 m de large. On pose du grillage sur tout son contour. Le grillage coûte 3 € le mètre. Quel est le prix total du grillage ?",
+      "reponse": "78 €",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "78 €",
+        "78"
+      ],
+      "contexte": "jardin-grillage-perimetre-prix",
+      "set_id": "set_fonda_resolution-problemes_nI_03",
+      "notion_id": "maths.resolution-problemes",
+      "unite": "€"
+    }
+  ]
+}
