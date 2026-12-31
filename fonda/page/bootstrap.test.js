@@ -458,7 +458,7 @@ describe('?page=carte — rendu réel d\'un paquet FONDA (plus de stub "contenu 
     for (let i = 0; i < 6; i += 1) {
       const valider = trouverBouton(root, 'Valider');
       assert.ok(valider, `bouton "Valider" absent à l'itération ${i}`);
-      const suivant = trouverBouton(root, 'Carte suivante →');
+      const suivant = trouverBouton(root, 'Carte suivante');
       assert.ok(suivant, `bouton "Carte suivante" absent à l'itération ${i}`);
       // Relecture Codex PR #2 (#10) : "Carte suivante" n'apparaît qu'APRÈS un
       // résultat (onResultat) — supprimer ce câblage doit faire échouer ce test.
@@ -841,7 +841,7 @@ describe('réponses non textuelles (relecture Codex PR #2 v2, #4)', () => {
     });
     const carteHote = root.children.find((c) => c && c.classList && (c.children || []).some((x) => x.className === 'fonda-question'));
     const valider = trouverBoutonParTexte(root, 'Valider');
-    const suivant = trouverBoutonParTexte(root, 'Carte suivante →');
+    const suivant = trouverBoutonParTexte(root, 'Carte suivante');
     const input = carteHote.children.find((x) => x.className === 'fonda-reponse-input');
     Object.defineProperty(input, 'value', { get() { throw new Error('boom'); } });
     assert.doesNotThrow(() => valider.__click());
@@ -860,8 +860,8 @@ describe('réponses non textuelles (relecture Codex PR #2 v2, #4)', () => {
     lot.cartes[1].reponses_acceptees.push({ toString: null });
     tousParClasse(root, 'fonda-reponse-input')[0].value = 'x'; // saisie non vide (garde anti-saisie-vide)
     trouverBoutonParTexte(root, 'Valider').__click();
-    trouverBoutonParTexte(root, 'Carte suivante →').__click();
-    const suivant = trouverBoutonParTexte(root, 'Carte suivante →');
+    trouverBoutonParTexte(root, 'Carte suivante').__click();
+    const suivant = trouverBoutonParTexte(root, 'Carte suivante');
     assert.equal(suivant.style.display, 'none');
     tousParClasse(root, 'fonda-reponse-input')[0].value = 'x'; // saisie non vide (garde anti-saisie-vide)
     assert.doesNotThrow(() => trouverBoutonParTexte(root, 'Valider').__click());
@@ -1008,7 +1008,7 @@ describe('retour vers l\'index depuis un paquet libre', () => {
     for (let i = 0; i < 6; i += 1) {
       trouverBoutonParTexte(root, 'Valider').__click();
       await new Promise((r) => setTimeout(r, 0));
-      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      trouverBoutonParTexte(root, 'Carte suivante').__click();
       await new Promise((r) => setTimeout(r, 0));
     }
     assert.match(texteDe(root), /Paquet terminé/);
@@ -1429,7 +1429,7 @@ describe('?fonda=1 — accueil « Notions de la semaine » (porte : sélecteur d
       if (estLiee(e)) {
         assert.equal(t.tagName, 'a', `${e.notion_id} publiée : lien`);
         assert.equal(t.href.slice(t.href.indexOf('?')), `?fonda=1&page=carte&set=${e.set_id}`);
-        assert.match(t.textContent, new RegExp(`${DIFFICULTE_TXT[e.difficulte.valeur]}.*Disponible`));
+        assert.match(t.textContent, new RegExp(`${DIFFICULTE_TXT[e.difficulte.valeur]}.*Commencer`));
       } else {
         assert.equal(t.tagName, 'div', `${e.notion_id} planifiée : jamais un lien`);
         assert.ok(t.className.includes('fonda-cal-tuile--planifiee'));
@@ -1442,7 +1442,7 @@ describe('?fonda=1 — accueil « Notions de la semaine » (porte : sélecteur d
     assert.ok(liens.some((h) => /choix=niveau$/.test(h)), 'changer de niveau');
     const prof = tousParClasse(root, 'fonda-cal-prof');
     assert.equal(prof.length, 1, 'accès enseignant présent');
-    assert.equal(prof[0].textContent, 'Espace profs — liens des défis (5e) →');
+    assert.equal(prof[0].textContent, 'Espace profs : liens des défis (5e)');
     assert.equal(root.children[root.children.length - 1], prof[0], 'accès enseignant en dernier, après les liens élèves');
     assert.match(prof[0].href, new RegExp(`page=niveau&niveau=5e&semaine=${REF.S45.iso}$`), 'la semaine affichée est transmise');
   });
@@ -1453,7 +1453,7 @@ describe('?fonda=1 — accueil « Notions de la semaine » (porte : sélecteur d
     assert.equal(tuiles.length, 2);
     assert.equal(tuiles[0].tagName, 'a');
     assert.match(tuiles[0].href, /\?fonda=1&page=carte&set=set_fonda_grandeurs-mesures_nI_02$/);
-    assert.match(tuiles[0].textContent, /Mathématiques.*palier Initial\..*difficulté forte.*Disponible/);
+    assert.match(tuiles[0].textContent, /Mathématiques.*palier Initial\..*difficulté forte.*Commencer/);
     assert.equal(tuiles[1].tagName, 'div', 'case planifiée : jamais un lien');
     assert.ok(tuiles[1].className.includes('fonda-cal-tuile--planifiee'));
     assert.match(tuiles[1].textContent, /Français.*palier Initial\..*difficulté moyenne.*En préparation/);
@@ -1472,7 +1472,7 @@ describe('?fonda=1 — accueil « Notions de la semaine » (porte : sélecteur d
     const root = await demarrerLe('2026-10-27', { search: '?fonda=1&niveau=5e' });
     const flaps = tousParClasse(root, 'fonda-flaps')[0];
     assert.equal(flaps.attributes['aria-label'], 'Vacances de la Toussaint · reprise lun 2 nov');
-    assert.ok(tousParClasse(root, 'fonda-cal-intro').some((p) => new RegExp(`^À la reprise — semaine ${REF.S45.iso}`).test(p.textContent)));
+    assert.ok(tousParClasse(root, 'fonda-cal-intro').some((p) => new RegExp(`^À la reprise : semaine ${REF.S45.iso}`).test(p.textContent)));
     assert.equal(tousParClasse(root, 'fonda-cal-tuile').length, entreesDe(REF.S45.iso).length);
   });
 
@@ -1729,7 +1729,7 @@ describe('émission — défi résolu, une carte comptée -> un événement sous
     await avecStockage(st, async () => {
       const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL });
       await repondre(root, '5,70');
-      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      trouverBoutonParTexte(root, 'Carte suivante').__click();
       await attendreTicks();
       assert.match(texteDe(root), /Carte 2 \/ 5/);
       await repondre(root, '11');
@@ -1754,7 +1754,7 @@ describe('émission — défi résolu, une carte comptée -> un événement sous
       await repondre(root, (input) => {
         Object.defineProperty(input, 'value', { get() { throw new Error('saisie illisible'); }, set() {}, configurable: true });
       });
-      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '', 'la navigation suit le résultat');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante').style.display, '', 'la navigation suit le résultat');
     });
     assert.equal(lireMesureV2(st), null);
     assert.deepEqual([...st._m.keys()], []);
@@ -1877,7 +1877,7 @@ describe('émission — D4/D5 webhook : envoi non bloquant, retrait sur 2xx seul
     await avecStockage(st, async () => {
       const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: 'rejet' });
       await repondre(root, '5,70');
-      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante').style.display, '');
     });
     assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01]);
   });
@@ -1887,7 +1887,7 @@ describe('émission — D4/D5 webhook : envoi non bloquant, retrait sur 2xx seul
     await avecStockage(st, async () => {
       const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: 'jamais' });
       await repondre(root, '5,70');
-      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      trouverBoutonParTexte(root, 'Carte suivante').__click();
       await attendreTicks();
       assert.match(texteDe(root), /Carte 2 \/ 5/);
     });
@@ -1911,7 +1911,7 @@ describe('émission — D4/D5 webhook : envoi non bloquant, retrait sur 2xx seul
     await avecStockage(st, async () => {
       const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: true });
       await repondre(root, '5,70');
-      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante').style.display, '');
     });
   });
 });
@@ -1955,7 +1955,7 @@ describe('émission — un seul vidage à la fois (pas de doublon quand un POST 
       await repondre(root, '5,70');
       assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'POST de e1 parti, encore en vol');
       assert.equal(w.enAttente.length, 1);
-      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      trouverBoutonParTexte(root, 'Carte suivante').__click();
       await attendreTicks();
       await repondre(root, '11');
       assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'aucun second vidage tant que e1 est en vol');
@@ -1994,7 +1994,7 @@ describe('émission — un seul vidage à la fois (pas de doublon quand un POST 
       emission.viderFileEvenements = (...args) => { vidages += 1; return vraiVider(...args); };
       await repondre(root, '5,70');
       for (const saisie of ['11', 'C']) {
-        trouverBoutonParTexte(root, 'Carte suivante →').__click();
+        trouverBoutonParTexte(root, 'Carte suivante').__click();
         await attendreTicks();
         await repondre(root, saisie);
       }
@@ -2020,7 +2020,7 @@ describe('émission — échecs d\'envoi : l\'ordonnanceur se libère, l\'évén
       await w.rejeterPremier();
       assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01], 'rejet : it01 reste en file');
       assert.equal(w.enAttente.length, 0, 'aucune relance auto-entretenue après un échec');
-      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      trouverBoutonParTexte(root, 'Carte suivante').__click();
       await attendreTicks();
       await repondre(root, '11');
       assert.deepEqual(w.corps.map((c) => c.item_id), ['it01', 'it01'], 'nouveau vidage parti : drapeau libéré');
@@ -2037,7 +2037,7 @@ describe('émission — échecs d\'envoi : l\'ordonnanceur se libère, l\'évén
     await avecStockage(st, async () => {
       const root = await demarrerBootstrap({ search: LIEN_S50, calendrier: CALENDRIER_REEL, config: CONFIG_WEBHOOK, reponseWebhook: w.reponse });
       await repondre(root, '5,70');
-      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      trouverBoutonParTexte(root, 'Carte suivante').__click();
       await attendreTicks();
       await repondre(root, '11');
       assert.deepEqual(w.corps.map((c) => c.item_id), ['it01'], 'demande coalescée pendant le vol');
@@ -2069,14 +2069,14 @@ describe('émission — échecs d\'envoi : l\'ordonnanceur se libère, l\'évén
       assert.deepEqual(corps, ['it01']);
       const avantPanne = base.getItem(CLE_MESURE_V2);
       panne = true;
-      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      trouverBoutonParTexte(root, 'Carte suivante').__click();
       await attendreTicks();
       await repondre(root, '11');
-      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '', 'navigation intacte');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante').style.display, '', 'navigation intacte');
       assert.deepEqual(corps, ['it01'], 'stockage illisible : aucun POST');
       assert.equal(base.getItem(CLE_MESURE_V2), avantPanne, 'file intacte (aucune écriture pendant la panne)');
       panne = false;
-      trouverBoutonParTexte(root, 'Carte suivante →').__click();
+      trouverBoutonParTexte(root, 'Carte suivante').__click();
       await attendreTicks();
       await repondre(root, 'C');
     });
@@ -2110,7 +2110,7 @@ describe('émission — échecs d\'envoi : l\'ordonnanceur se libère, l\'évén
         enAttente.shift();
         await attendreTicks();
         assert.deepEqual(lireMesureV2(st).file, [EVENEMENT_S50_IT01], 'POST abandonné : it01 reste en file');
-        trouverBoutonParTexte(root, 'Carte suivante →').__click();
+        trouverBoutonParTexte(root, 'Carte suivante').__click();
         await attendreTicks();
         await repondre(root, '11');
         assert.deepEqual(corps, ['it01', 'it01'], 'vidage suivant parti : drapeau libéré par l\'abandon');
@@ -2197,12 +2197,12 @@ describe('émission — seconde chance : seule la 1re soumission (compte=true) �
       };
       cliquer();
       await attendreTicks();
-      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, 'none', 'seconde chance ouverte');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante').style.display, 'none', 'seconde chance ouverte');
       assert.deepEqual(lireMesureV2(st).file, [{ ...EVENEMENT_S50_IT01, result: 0 }], 'émis dès la 1re soumission');
       assert.equal(soumissions, 1);
       cliquer();
       await attendreTicks();
-      assert.equal(trouverBoutonParTexte(root, 'Carte suivante →').style.display, '');
+      assert.equal(trouverBoutonParTexte(root, 'Carte suivante').style.display, '');
     });
     assert.equal(soumissions, 1, 'compte=false : soumettreTentative jamais appelé (garde au point d\'appel, indépendante du verrou)');
     const mesure = lireMesureV2(st);
@@ -2330,9 +2330,9 @@ describe('défi ouvert depuis l\'entrée DF (ctx=df)', () => {
       const n = require(`../data/lots/${SET_S50}.json`).cartes.length;
       for (let i = 0; i < n; i += 1) {
         await repondre(root, 'x');
-        const suiv = trouverBoutonParTexte(root, 'Carte suivante →');
+        const suiv = trouverBoutonParTexte(root, 'Carte suivante');
         if (suiv.style.display !== '') await repondre(root, 'x');
-        trouverBoutonParTexte(root, 'Carte suivante →').__click();
+        trouverBoutonParTexte(root, 'Carte suivante').__click();
         await attendreTicks();
       }
       assert.match(texteDe(root), /Paquet terminé/);

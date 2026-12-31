@@ -604,8 +604,20 @@
     titre.textContent = libre ? lot.notion : `Défi ${lot.notion} — niveau ${contexte.niveau}`;
     root.appendChild(titre);
 
+    // Compteur : texte « Carte n / N » (lu par les lecteurs d'écran) + pastilles visuelles.
     const compteur = document.createElement('p');
-    compteur.className = 'fonda-message';
+    compteur.className = 'fonda-compteur';
+    const compteurTexte = document.createElement('span');
+    compteurTexte.className = 'fonda-compteur__texte';
+    const pastilles = document.createElement('span');
+    pastilles.className = 'fonda-compteur__pastilles';
+    pastilles.setAttribute('aria-hidden', 'true');
+    lot.cartes.forEach(() => {
+      const pastille = document.createElement('span');
+      pastille.className = 'fonda-compteur__pastille';
+      pastilles.appendChild(pastille);
+    });
+    compteur.append(compteurTexte, pastilles);
     root.appendChild(compteur);
 
     const carteHost = document.createElement('div');
@@ -614,7 +626,7 @@
     const suivant = document.createElement('button');
     suivant.type = 'button';
     suivant.className = 'fonda-valider fonda-carte-suivante';
-    suivant.textContent = 'Carte suivante →';
+    suivant.textContent = 'Carte suivante';
     suivant.style.display = 'none';
     root.appendChild(suivant);
 
@@ -633,7 +645,10 @@
 
     function afficherCarteCourante() {
       if (index >= lot.cartes.length) { afficherFin(); return; }
-      compteur.textContent = `Carte ${index + 1} / ${lot.cartes.length}`;
+      compteurTexte.textContent = `Carte ${index + 1} / ${lot.cartes.length}`;
+      Array.from(pastilles.children).forEach((pastille, i) => {
+        pastille.className = `fonda-compteur__pastille${i < index ? ' fonda-compteur__pastille--faite' : ''}${i === index ? ' fonda-compteur__pastille--courante' : ''}`;
+      });
       suivant.style.display = 'none';
       window.FondaCarteReponseProduite.montrerCarteReponseProduite(carteHost, {
         moteur,
@@ -1172,7 +1187,7 @@
     etoiles.setAttribute('title', c.libellePalier);
     etoiles.setAttribute('aria-hidden', 'true');
     const pied = el('div', 'fonda-cal-tuile__pied');
-    pied.append(el('span', 'fonda-cal-tuile__diff', c.libelleDifficulte), el('span', 'fonda-cal-tuile__etat', c.setId ? 'Disponible →' : 'En préparation'));
+    pied.append(el('span', 'fonda-cal-tuile__diff', c.libelleDifficulte), el('span', 'fonda-cal-tuile__etat', c.setId ? 'Commencer' : 'En préparation'));
     tuile.append(
       etoiles,
       el('div', `fonda-cal-tuile__mat fonda-cal-tuile__mat--${c.matiere === 'maths' ? 'maths' : 'fr'}`, c.libelleMatiere),
@@ -1308,25 +1323,29 @@
     root.appendChild(el('h2', '', 'Notions de la semaine'));
     let sousTitre;
     if (!vue.semaine || vue.cases.length === 0) sousTitre = `Pas de fiche programmée cette semaine pour les ${LIBELLES_BANDE[bande]}.`;
-    else if (vue.reprise) sousTitre = `À la reprise — semaine ${vue.semaine.isoWeek} (${vue.semaine.plage}) · ${LIBELLES_BANDE[bande]}`;
-    else sousTitre = `Semaine ${vue.semaine.isoWeek} (${vue.semaine.plage}) · ${LIBELLES_BANDE[bande]}`;
+    else if (vue.reprise) sousTitre = `À la reprise : semaine ${vue.semaine.isoWeek} (${vue.semaine.plage}), pour les ${LIBELLES_BANDE[bande]}`;
+    else sousTitre = `Semaine ${vue.semaine.isoWeek} (${vue.semaine.plage}), pour les ${LIBELLES_BANDE[bande]}`;
     root.appendChild(el('p', 'fonda-cal-intro', sousTitre));
     if (vue.cases.length > 0) {
       const tuiles = el('div', 'fonda-cal-tuiles fonda-cal-tuiles--accueil');
       vue.cases.forEach((c) => tuiles.appendChild(construireTuile(c)));
       root.appendChild(tuiles);
     }
-    const liens = el('div', 'fonda-cal-liens');
+    // Liens texte (refonte « boîte à fiches », 31/12/2026) : les tuiles portent l'action
+    // principale, la navigation reste discrète.
+    const liens = el('nav', 'fonda-cal-liens fonda-cal-liens--texte');
+    liens.setAttribute('aria-label', 'Autres pages');
+    const enTexte = (a) => { a.className = 'fonda-lien-texte'; return a; };
     liens.append(
-      lienRetour('Voir le calendrier', { page: 'calendrier', bande }),
-      lienRetour(`Changer de niveau (${niveau})`, { choix: 'niveau' }),
-      construireLienIndex(),
+      enTexte(lienRetour('Calendrier', { page: 'calendrier', bande })),
+      enTexte(lienRetour(`Changer de niveau (${niveau})`, { choix: 'niveau' })),
+      enTexte(construireLienIndex('Toutes les notions')),
     );
     root.appendChild(liens);
     // Accès enseignant : liens du niveau pour la semaine AFFICHÉE (week-end, reprise
     // après les vacances), transmise explicitement à la page niveau. Placé en DERNIER et
     // discret (audit design 31/12/2026) : la page s'adresse d'abord aux élèves.
-    const prof = el('a', 'fonda-cal-prof', `Espace profs — liens des défis (${niveau}) →`);
+    const prof = el('a', 'fonda-cal-prof', `Espace profs : liens des défis (${niveau})`);
     prof.href = hrefFonda({ page: 'niveau', niveau, semaine: vue.semaine ? String(vue.semaine.isoWeek) : null });
     root.appendChild(prof);
   }

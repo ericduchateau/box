@@ -46,7 +46,7 @@ const App = {
     document.body.dataset.theme = 'fonda';
     const font = document.createElement('link');
     font.rel = 'stylesheet';
-    font.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&display=swap';
+    font.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Poppins:wght@700;800&display=swap';
     document.head.appendChild(font);
     // État de chargement IMMÉDIAT (relecture Codex PR #2, #5 puis v2 #1) : jamais
     // d'écran vide entre le masquage de BOX et le premier rendu de bootstrap.js (qui
@@ -79,7 +79,7 @@ const App = {
       attente.textContent = 'Le mode FONDA est indisponible pour le moment — réessaie plus tard.';
     };
     const s = document.createElement('script');
-    s.src = 'fonda/page/bootstrap.js?v=10';
+    s.src = 'fonda/page/bootstrap.js?v=11';
     s.onerror = indisponible;
     s.onload = indisponible; // sans effet si bootstrap.js a bien pris la main
     setTimeout(indisponible, App.DELAI_BOOTSTRAP_MS);

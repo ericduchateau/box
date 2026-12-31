@@ -1045,3 +1045,169 @@ a.fonda-cal-tuile .fonda-cal-tuile__etat { color: var(--fonda-green); }
   border: 2px solid var(--fonda-green); color: var(--fonda-ink); font-weight: 800; text-decoration: none;
 }
 .fonda-df-nav--fin .fonda-df-suivant { margin: 0; }
+
+/* =====================================================================================
+   FONDA — refonte « boîte à fiches » (31/12/2026, skill frontend-design)
+   Une seule audace : les notions sont des fiches bristol blanches à réglure Seyès
+   (grands carreaux, marge rouge) posées sur le navy. Le reste reste sobre.
+   Additif : sélecteurs préfixés #fondaRoot (priorité sur les règles ci-dessus) ;
+   moteur, carte-reponse-produite.js et prototype du temple inchangés.
+   ===================================================================================== */
+
+#fondaRoot {
+  --fonda-seyes:  #B9CBE6;
+  --fonda-marge:  #E0736B;
+  --fonda-bristol:#FDFDFD;
+  --fonda-texte:  'Atkinson Hyperlegible', var(--font);
+  font-family: var(--fonda-texte);
+  font-size: 16px; line-height: 1.5;
+}
+/* Réglure Seyès : interligne bleu tous les 24px + marge rouge verticale. */
+#fondaRoot .fonda-cal-tuile,
+#fondaRoot .fonda-carte-reponse-produite {
+  background-color: var(--fonda-bristol);
+  background-image:
+    linear-gradient(to right, transparent 34px, var(--fonda-marge) 34px, var(--fonda-marge) 36px, transparent 36px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 23px, var(--fonda-seyes) 23px, var(--fonda-seyes) 24px);
+  background-position: 0 0, 0 12px;
+}
+
+/* --- Titres : Poppins 800 ------------------------------------------------------------ */
+#fondaRoot h2 {
+  font-family: 'Poppins', sans-serif; font-weight: 800;
+  font-size: clamp(28px, 6vw, 38px); line-height: 1.1; letter-spacing: -.015em;
+  margin: 26px 0 6px; color: var(--fonda-ink);
+}
+#fondaRoot h3 { font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 20px; margin: 24px 0 10px; }
+
+/* --- Libellés : plus de capitales espacées (sauf le panneau à lettres) ---------------- */
+#fondaRoot .fonda-cal-bandeau__lbl,
+#fondaRoot .fonda-cal-legende__ttl,
+#fondaRoot .fonda-cal-periode__tag,
+#fondaRoot .fonda-cal-bilan__titre,
+#fondaRoot .fonda-df-matiere__titre,
+#fondaRoot .fonda-feedback__detail .fonda-feedback__lbl,
+#fondaRoot .fonda-feedback__profil {
+  text-transform: none; letter-spacing: 0;
+}
+#fondaRoot .fonda-cal-bandeau__lbl { font-size: 14px; }
+#fondaRoot .fonda-cal-legende__ttl,
+#fondaRoot .fonda-cal-bilan__titre { font-size: 13px; font-weight: 700; }
+#fondaRoot .fonda-cal-periode__tag { font-size: 12.5px; font-weight: 700; }
+#fondaRoot .fonda-df-matiere__titre { font-family: 'Poppins', sans-serif; font-size: 18px; }
+#fondaRoot .fonda-feedback__detail .fonda-feedback__lbl,
+#fondaRoot .fonda-feedback__profil { font-size: 12.5px; }
+#fondaRoot .fonda-cal-periode__meta h3 { text-transform: none; letter-spacing: 0; margin: 0; font-size: 18px; }
+
+#fondaRoot .fonda-cal-intro { border-left: 0; padding: 0; font-size: 15px; margin: 0 0 22px; }
+
+/* --- Fiches de la semaine ------------------------------------------------------------ */
+#fondaRoot .fonda-cal-tuiles--accueil {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px;
+  margin: 0 0 30px;
+}
+#fondaRoot .fonda-cal-tuile {
+  max-width: none; color: var(--fonda-card-ink);
+  border: 0; border-radius: 4px 4px 4px 4px;
+  padding: 0 16px 14px 50px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 30px -12px rgba(0,0,0,.55);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+#fondaRoot .fonda-cal-tuiles--accueil .fonda-cal-tuile { min-height: 168px; display: flex; flex-direction: column; }
+#fondaRoot .fonda-cal-tuiles--accueil .fonda-cal-tuile:nth-child(odd)  { transform: rotate(-.6deg); }
+#fondaRoot .fonda-cal-tuiles--accueil .fonda-cal-tuile:nth-child(even) { transform: rotate(.5deg); }
+#fondaRoot a.fonda-cal-tuile:hover,
+#fondaRoot a.fonda-cal-tuile:focus-visible {
+  transform: translateY(-3px) rotate(0deg);
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 22px 36px -14px rgba(0,0,0,.65);
+}
+#fondaRoot a.fonda-cal-tuile:focus-visible { outline: 3px solid var(--fonda-amber); outline-offset: 4px; }
+
+/* Onglet de matière, accroché en haut de la fiche (couleur = matière, texte = nom). */
+#fondaRoot .fonda-cal-tuile__mat {
+  align-self: flex-start; display: inline-block;
+  margin: 0 0 10px; padding: 4px 12px 5px; border-radius: 0 0 8px 8px;
+  font-size: 13.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  color: var(--fonda-navy);
+}
+#fondaRoot .fonda-cal-tuile__mat--maths { background: var(--fonda-maths); color: var(--fonda-navy); }
+#fondaRoot .fonda-cal-tuile__mat--fr    { background: var(--fonda-fr);    color: var(--fonda-navy); }
+#fondaRoot .fonda-cal-tuile__nom {
+  font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 19px; line-height: 1.25;
+  margin: 0 0 14px; padding-right: 40px; color: var(--fonda-card-ink);
+}
+#fondaRoot .fonda-cal-tuile__etoiles { top: 10px; right: 12px; color: #B7791F; font-size: 15px; }
+#fondaRoot .fonda-cal-tuile__pied { margin-top: auto; font-size: 13.5px; color: #4A5A72; gap: 10px; }
+/* La difficulté : une pastille de couleur, toujours doublée de son texte. */
+#fondaRoot .fonda-cal-tuile__diff::before {
+  content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 6px; vertical-align: 0; background: #A0AEC0;
+}
+#fondaRoot .fonda-cal-tuile--rouge .fonda-cal-tuile__diff::before { background: var(--fonda-diff-rouge); }
+#fondaRoot .fonda-cal-tuile--ambre .fonda-cal-tuile__diff::before { background: var(--fonda-diff-ambre); }
+#fondaRoot .fonda-cal-tuile--vert  .fonda-cal-tuile__diff::before { background: var(--fonda-diff-vert); }
+#fondaRoot .fonda-cal-tuile__etat { font-weight: 700; color: #5B6B80; }
+#fondaRoot a.fonda-cal-tuile .fonda-cal-tuile__etat {
+  color: #fff; background: var(--fonda-navy); border-radius: 999px;
+  padding: 7px 16px; font-size: 14px;
+}
+#fondaRoot a.fonda-cal-tuile:hover .fonda-cal-tuile__etat { background: var(--fonda-green-d); }
+#fondaRoot .fonda-cal-tuile--planifiee { opacity: 1; filter: none; background-image: none; background-color: #C9D3E0; box-shadow: none; }
+
+/* Fiches du calendrier : plus petites, même papier. */
+#fondaRoot .fonda-cal-tuiles:not(.fonda-cal-tuiles--accueil) .fonda-cal-tuile { padding: 0 12px 10px 46px; }
+#fondaRoot .fonda-cal-tuiles:not(.fonda-cal-tuiles--accueil) .fonda-cal-tuile__nom { font-size: 15.5px; margin-bottom: 8px; }
+
+/* --- Navigation : des liens texte ---------------------------------------------------- */
+#fondaRoot .fonda-cal-liens--texte { gap: 4px 26px; }
+#fondaRoot .fonda-lien-texte {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--fonda-ink); font-weight: 700; font-size: 15px;
+  text-decoration: underline; text-decoration-color: var(--fonda-line);
+  text-decoration-thickness: 2px; text-underline-offset: 6px;
+}
+#fondaRoot .fonda-lien-texte:hover { text-decoration-color: var(--fonda-green); }
+#fondaRoot a:focus-visible,
+#fondaRoot button:focus-visible { outline: 3px solid var(--fonda-amber); outline-offset: 3px; border-radius: 4px; }
+
+/* Pied de page : plus de filet blanc sur le navy. */
+body[data-theme="fonda"] .footer { border-top: 1px solid var(--fonda-line); color: var(--fonda-mut); }
+
+/* --- Page d'une fiche ---------------------------------------------------------------- */
+#fondaRoot .fonda-compteur {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin: 4px 0 16px; color: var(--fonda-mut); font-size: 15px; font-weight: 700;
+}
+#fondaRoot .fonda-compteur__pastilles { display: inline-flex; gap: 6px; }
+#fondaRoot .fonda-compteur__pastille {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--fonda-line); box-sizing: border-box;
+}
+#fondaRoot .fonda-compteur__pastille--faite { background: var(--fonda-green); border-color: var(--fonda-green); }
+#fondaRoot .fonda-compteur__pastille--courante { border-color: var(--fonda-amber); background: var(--fonda-amber); transform: scale(1.25); }
+
+#fondaRoot .fonda-carte-reponse-produite {
+  border-radius: 4px; padding: 30px 26px 24px 54px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 24px 50px -16px rgba(0,0,0,.6);
+}
+#fondaRoot .fonda-question { font-size: 22px; line-height: 1.45; font-weight: 700; }
+#fondaRoot .fonda-reponse-input { font-family: var(--fonda-texte); font-size: 18px; background: #fff; }
+#fondaRoot .fonda-reponse-input:focus { border-color: #3E73B5; box-shadow: 0 0 0 3px rgba(62,115,181,.25); }
+#fondaRoot .fonda-valider {
+  font-family: var(--fonda-texte); font-size: 17px; min-height: 48px; padding: 12px 28px;
+  border-radius: 999px; margin-top: 14px;
+}
+#fondaRoot .fonda-carte-suivante { margin-top: 18px; color: #10371a; }
+#fondaRoot .fonda-feedback__accept code { font-family: var(--fonda-texte); }
+
+@media (max-width: 480px) {
+  #fondaRoot .fonda-cal-tuile { padding-left: 46px; }
+  #fondaRoot .fonda-carte-reponse-produite { padding: 22px 18px 18px 48px; }
+  #fondaRoot .fonda-question { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fondaRoot .fonda-cal-tuile { transition: none; }
+  #fondaRoot .fonda-cal-tuiles--accueil .fonda-cal-tuile,
+  #fondaRoot a.fonda-cal-tuile:hover,
+  #fondaRoot a.fonda-cal-tuile:focus-visible { transform: none; }
+}
