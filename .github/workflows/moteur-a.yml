@@ -17,6 +17,13 @@
 # Déclenchable aussi à la main (workflow_dispatch). Idempotent : moteur-a.js n'ajoute
 # qu'une semaine, et seulement une fois « aujourd'hui » dépassée la dernière couverte ;
 # il ne committe que s'il y a un diff.
+#
+# Alerte « lots à générer » (décision d'Éric du 2026-12-31) : en fin de passe,
+# fonda/scripts/alerte-lots.js liste les notions exploitables sans lot admissible
+# (publics.json) pour une bande de la période en cours (ou prochaine) + la suivante.
+# S'il en manque, le ticket GitHub étiqueté « lots-a-generer » est ouvert ou mis à jour
+# (commentaire = notification) ; quand plus rien ne manque, il est fermé. Étape non
+# bloquante : un échec de l'alerte ne fait pas échouer la passe.
 
 name: moteur-a (roulement hebdomadaire)
 
@@ -29,6 +36,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 # Jamais deux passes en parallèle (le module 7 laisse l'exclusion mutuelle au cron).
 concurrency:
@@ -58,3 +66,25 @@ jobs:
         run: node fonda/scripts/validate.js
       - name: Pousser sur design
         run: git push origin HEAD:design
+      - name: Alerte — lots à générer (ticket GitHub « lots-a-generer »)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          corps="$RUNNER_TEMP/alerte-lots.md"
+          n=$(node fonda/scripts/alerte-lots.js --corps "$corps")
+          num=$(gh issue list --label lots-a-generer --state open --json number --jq '.[0].number // empty')
+          if [ "$n" -gt 0 ]; then
+            if [ -z "$num" ]; then
+              gh label create lots-a-generer --color FBCA04 --description "Notions sans lot admissible pour une bande (alerte Moteur A)" --force
+              gh issue create --title "Lots FONDA à générer" --label lots-a-generer --body-file "$corps"
+            elif [ "$(gh issue view "$num" --json body --jq .body)" != "$(cat "$corps")" ]; then
+              gh issue edit "$num" --body-file "$corps"
+              gh issue comment "$num" --body "Liste mise à jour par la passe Moteur A du $(TZ=Europe/Paris date +%F) : $n manque(s)."
+            fi
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --comment "Plus aucun lot manquant pour les périodes examinées (passe du $(TZ=Europe/Paris date +%F))."
+          fi
+          echo "Alerte lots : $n manque(s)."
