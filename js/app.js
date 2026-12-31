@@ -46,7 +46,7 @@ const App = {
     document.body.dataset.theme = 'fonda';
     const font = document.createElement('link');
     font.rel = 'stylesheet';
-    font.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&display=swap';
+    font.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Poppins:wght@700;800&display=swap';
     document.head.appendChild(font);
     // État de chargement IMMÉDIAT (relecture Codex PR #2, #5 puis v2 #1) : jamais
     // d'écran vide entre le masquage de BOX et le premier rendu de bootstrap.js (qui
@@ -67,7 +67,10 @@ const App = {
     retour.textContent = '← Retour à BOX';
     racine.appendChild(attente);
     racine.appendChild(retour);
-    document.body.appendChild(racine);
+    // Avant le pied de page : ordre du DOM = ordre visuel (lecteurs d'écran, tabulation).
+    const pied = document.querySelector ? document.querySelector('body > .footer') : null;
+    if (pied && document.body.insertBefore) document.body.insertBefore(racine, pied);
+    else document.body.appendChild(racine);
 
     let echec = false;
     const indisponible = () => {
@@ -76,7 +79,7 @@ const App = {
       attente.textContent = 'Le mode FONDA est indisponible pour le moment — réessaie plus tard.';
     };
     const s = document.createElement('script');
-    s.src = 'fonda/page/bootstrap.js?v=9';
+    s.src = 'fonda/page/bootstrap.js?v=12';
     s.onerror = indisponible;
     s.onload = indisponible; // sans effet si bootstrap.js a bien pris la main
     setTimeout(indisponible, App.DELAI_BOOTSTRAP_MS);
@@ -162,11 +165,92 @@ const App = {
     }
   },
 
-  buildFilters() {
+  // --- Facettes des filtres (audit design 31/12/2026) ---
+  // Les valeurs saisies par les profs varient (accents, casse, « 3ème » / « 3e »,
+  // niveaux combinés, nom seul ou avec prénom). On les NORMALISE À L'AFFICHAGE
+  // uniquement : les données du catalogue ne sont pas modifiées.
+  _cle(v) {
+    return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  },
+
+  // Couleurs d'une matière, sans tenir compte des accents ni de la casse.
+  couleurMatiere(matiere) {
+    const k = this._cle(matiere);
+    const nom = Object.keys(BOX_CONFIG.MATIERES).find(m => this._cle(m) === k);
+    return BOX_CONFIG.MATIERES[nom] || BOX_CONFIG.MATIERES['Autre'];
+  },
+
+  // « 3ème, 4ème » -> ['3e', '4e'] ; une valeur non reconnue est gardée telle quelle.
+  niveauxDe(niveau) {
+    const liste = String(niveau == null ? '' : niveau).split(',').map(n => {
+      const t = n.trim();
+      const m = this._cle(t).match(/^([3-6])\s*(e|eme|ieme)$/);
+      return m ? m[1] + 'e' : t;
+    }).filter(Boolean);
+    return [...new Set(liste)].sort((a, b) => this._rangNiveau(a) - this._rangNiveau(b));
+  },
+
+  _rangNiveau(n) {
+    const i = BOX_CONFIG.NIVEAUX.indexOf(n);
+    return i < 0 ? BOX_CONFIG.NIVEAUX.length : i;
+  },
+
+  // Regroupe les variantes d'une même valeur et choisit le libellé le plus fréquent.
+  // Matière : même clé sans accents ni casse. Prof : deux noms partageant un mot
+  // d'au moins 4 lettres (nom ou prénom, sans accents ni casse) sont un même prof
+  // (« Liagre » / « Liagre Estelle », « DELVILLE F » / « delville »).
+  _grouper(valeurs, memeGroupe) {
+    const groupes = [];
+    valeurs.forEach(v => {
+      const touches = groupes.filter(g => g.membres.some(m => memeGroupe(m, v)));
+      const g = { membres: [v] };
+      touches.forEach(t => { g.membres.push(...t.membres); groupes.splice(groupes.indexOf(t), 1); });
+      groupes.push(g);
+    });
+    const libelle = new Map();
+    groupes.forEach(g => {
+      const compte = {};
+      g.membres.forEach(m => { compte[m] = (compte[m] || 0) + 1; });
+      // À égalité : « Wattez » plutôt que « wattez », « Mathématiques » plutôt que « Mathematiques ».
+      const majuscule = (v) => (/^[A-ZÀ-Ý]/.test(v) ? 1 : 0);
+      const accents = (v) => v.normalize('NFD').length - v.length;
+      const choix = Object.keys(compte).sort((a, b) => compte[b] - compte[a] || majuscule(b) - majuscule(a)
+        || accents(b) - accents(a) || a.localeCompare(b, 'fr'))[0];
+      g.membres.forEach(m => libelle.set(m, choix));
+    });
+    return libelle;
+  },
+
+  _motsProf(nom) {
+    return this._cle(nom).split(/[^a-z0-9-]+/).filter(m => m.length >= 4);
+  },
+
+  _indexerFacettes() {
     const sets = this.catalogue.sets;
-    const matieres = [...new Set(sets.map(s => s.matiere))].sort();
-    const niveaux = [...new Set(sets.map(s => s.niveau))].sort((a, b) => BOX_CONFIG.NIVEAUX.indexOf(a) - BOX_CONFIG.NIVEAUX.indexOf(b));
-    const profs = [...new Set(sets.map(s => s.prof_nom))].sort();
+    const matieres = this._grouper(sets.map(s => s.matiere), (a, b) => this._cle(a) === this._cle(b));
+    const profs = this._grouper(sets.map(s => s.prof_nom), (a, b) => {
+      const ma = this._motsProf(a);
+      return this._cle(a) === this._cle(b) || this._motsProf(b).some(m => ma.includes(m));
+    });
+    this._facettes = new Map(sets.map(s => [s, {
+      matiere: matieres.get(s.matiere),
+      niveaux: this.niveauxDe(s.niveau),
+      prof: profs.get(s.prof_nom),
+    }]));
+  },
+
+  facettesDe(s) {
+    if (!this._facettes || !this._facettes.has(s)) this._indexerFacettes();
+    return this._facettes.get(s);
+  },
+
+  buildFilters() {
+    this._indexerFacettes();
+    const f = this.catalogue.sets.map(s => this.facettesDe(s));
+    const tri = (a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' });
+    const matieres = [...new Set(f.map(x => x.matiere))].sort(tri);
+    const niveaux = [...new Set(f.flatMap(x => x.niveaux))].sort((a, b) => this._rangNiveau(a) - this._rangNiveau(b) || tri(a, b));
+    const profs = [...new Set(f.map(x => x.prof))].sort(tri);
     this._buildPillGroup('filterMatiereGroup', matieres, 'matiere');
     this._buildPillGroup('filterNiveauGroup', niveaux, 'niveau');
     this._buildPillGroup('filterProfGroup', profs, 'prof');
@@ -184,7 +268,7 @@ const App = {
       btn.textContent = v;
       btn.dataset.value = v;
       if (filterKey === 'matiere') {
-        const c = BOX_CONFIG.MATIERES[v] || BOX_CONFIG.MATIERES['Autre'];
+        const c = this.couleurMatiere(v);
         btn.dataset.bg = c.bg; btn.dataset.color = c.color; btn.dataset.border = c.border;
       }
       btn.onclick = () => this.toggleFilter(filterKey, v, btn);
@@ -225,11 +309,13 @@ const App = {
 
   applyFilters() {
     const { matiere, niveau, prof } = this.activeFilters;
-    this.filteredSets = this.catalogue.sets.filter(s =>
-      (!matiere || s.matiere === matiere) &&
-      (!niveau || s.niveau === niveau) &&
-      (!prof || s.prof_nom === prof)
-    );
+    // Du plus récent au plus ancien (date ISO AAAA-MM-JJ : l'ordre texte suffit).
+    this.filteredSets = this.catalogue.sets.filter(s => {
+      const f = this.facettesDe(s);
+      return (!matiere || f.matiere === matiere) &&
+        (!niveau || f.niveaux.includes(niveau)) &&
+        (!prof || f.prof === prof);
+    }).sort((a, b) => String(b.date_creation || '').localeCompare(String(a.date_creation || '')));
     this._updateFilterCount();
     this.renderGrid();
   },
@@ -247,18 +333,19 @@ const App = {
     const grid = document.getElementById('setsGrid');
     if (!this.filteredSets.length) { grid.innerHTML = '<div class="empty-state"><div class="empty-state__icon">&#128218;</div><p>Aucune fiche disponible.</p></div>'; return; }
     grid.innerHTML = this.filteredSets.map(s => {
-      const c = BOX_CONFIG.MATIERES[s.matiere] || BOX_CONFIG.MATIERES['Autre'];
+      const f = this.facettesDe(s);
+      const c = this.couleurMatiere(s.matiere);
       const prog = this.getProgress(s.id);
       const pct = prog ? Math.round((1 - prog.remaining.length / s.nb_cartes) * 100) : 0;
-      return `<div class="set-card" onclick="App.loadAndReview('${s.id}')" style="border-left-color:${c.border}">
+      return `<div class="set-card" onclick="App.loadAndReview('${s.id}')" style="border-left-color:${c.border};--mat:${c.border}">
         <div class="set-card__header">
           <div class="set-card__notion">${this.esc(s.notion)}</div>
           <div class="set-card__count">${s.nb_cartes} cartes</div>
         </div>
         <div class="set-card__meta">
-          <span class="badge-matiere" style="background:${c.bg};color:${c.color}">${this.esc(s.matiere)}</span>
-          <span class="badge-matiere" style="background:var(--card);color:var(--text-secondary)">${this.esc(s.niveau)}</span>
-          <span class="set-card__prof-inline">${this.esc(s.prof_nom)}</span>
+          <span class="badge-matiere" style="background:${c.bg};color:${c.color}">${this.esc(f.matiere)}</span>
+          <span class="badge-matiere" style="background:var(--card);color:var(--text-secondary)">${this.esc(f.niveaux.join(', '))}</span>
+          <span class="set-card__prof-inline">${this.esc(f.prof)}</span>
           <span class="set-card__date">${this.formatDate(s.date_creation)}</span>
         </div>
         ${prog ? `<div class="set-card__progress"><div class="set-card__progress-fill" style="width:${pct}%"></div></div>` : ''}
@@ -360,7 +447,14 @@ const App = {
     }
     const cardEl = document.querySelector('.nlm-card');
     this.isFlipped = false;
-    cardEl.classList.remove('flipped', 'nlm-card--flash-ok', 'nlm-card--flash-ko');
+    // Retour face question sans rotation visible (sinon la nouvelle réponse
+    // apparaîtrait pendant le demi-tour), puis la fiche remonte de la pile.
+    const inner = cardEl.querySelector && cardEl.querySelector('.nlm-card__inner');
+    if (inner && inner.style) inner.style.transition = 'none';
+    cardEl.classList.remove('flipped', 'nlm-card--flash-ok', 'nlm-card--flash-ko', 'nlm-card--arrive');
+    if (inner && inner.style) { void inner.offsetWidth; inner.style.transition = ''; }
+    if (cardEl.dataset) cardEl.dataset.pile = String(Math.min(this.remaining.length - 1, 2));
+    if (this.completed + this.wrongCount > 0) { void cardEl.offsetWidth; cardEl.classList.add('nlm-card--arrive'); }
     document.getElementById('questionLink').style.display = 'block';
     document.getElementById('questionForm').style.display = 'none';
     if (this.completed >= 2) {
@@ -377,11 +471,7 @@ const App = {
   answer(knew) {
     if (!this.isFlipped) { this.flipCard(); return; }
     const cardEl = document.querySelector('.nlm-card');
-    if (cardEl) {
-      cardEl.classList.remove('nlm-card--flash-ok', 'nlm-card--flash-ko');
-      void cardEl.offsetWidth;
-      cardEl.classList.add(knew ? 'nlm-card--flash-ok' : 'nlm-card--flash-ko');
-    }
+    if (cardEl) this.lancerFiche(cardEl, knew);
     const card = this.remaining.shift();
     if (knew) { this.completed++; this.rightCount++; }
     else {
@@ -393,6 +483,33 @@ const App = {
     try { this.saveProgress(); } catch (e) {}
     this.updateProgress();
     this.showCard();
+  },
+
+  // Refonte BOX 31/12/2026 : une copie visuelle de la fiche s'envole
+  // (droite = je savais, gauche = je ne savais pas). Purement décoratif : la
+  // logique de révision continue sans attendre la fin de l'animation.
+  lancerFiche(cardEl, knew) {
+    try {
+      if (!cardEl.cloneNode || !cardEl.getBoundingClientRect || !document.body || !document.body.appendChild) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const r = cardEl.getBoundingClientRect();
+      const ghost = cardEl.cloneNode(true);
+      ghost.removeAttribute('onclick');
+      ghost.removeAttribute('id');
+      ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.classList.remove('nlm-card--arrive');
+      ghost.classList.add('nlm-card--ghost');
+      Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: '0', zIndex: '50', pointerEvents: 'none' });
+      document.body.appendChild(ghost);
+      const sens = knew ? 1 : -1;
+      const anim = ghost.animate([
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${sens * 48}vw, ${knew ? -40 : 60}px) rotate(${sens * 14}deg)`, opacity: 0 }
+      ], { duration: 440, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' });
+      anim.onfinish = () => ghost.remove();
+      setTimeout(() => ghost.remove(), 900);
+    } catch (e) {}
   },
 
   skipCard() {
@@ -410,6 +527,12 @@ const App = {
 
     const fill = document.getElementById('progressFill');
     if (fill) fill.style.width = deckPct + '%';
+    // Barre découpée en une case par carte (jusqu'à 40 cartes), refonte BOX 31/12/2026.
+    const barre = fill && fill.parentElement;
+    if (barre && barre.style && barre.classList) {
+      barre.style.setProperty('--n', this.totalCards || 1);
+      barre.classList.toggle('progress-bar--cases', this.totalCards > 0 && this.totalCards <= 40);
+    }
 
     const count = document.getElementById('progressCount');
     if (count) count.textContent = this.completed + ' / ' + this.totalCards;

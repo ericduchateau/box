@@ -3,7 +3,7 @@
    College Albert Roussel, Tourcoing
    ============================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap');
 
 :root {
   --primary: #2563eb;
@@ -16,8 +16,8 @@
   --bg: #eaedf2;
   --card: #ffffff;
   --text: #1a1a2e;
-  --text-secondary: #64748b;
-  --text-muted: #94a3b8;
+  --text-secondary: #475569;
+  --text-muted: #5b6b7f; /* ≥ 4,5:1 sur blanc et sur --bg (audit design 31/12/2026) */
   --border: #e2e8f0;
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
   --shadow: 0 2px 8px rgba(0,0,0,0.07);
@@ -625,6 +625,9 @@ a:hover { text-decoration: underline; }
   .method__grid { grid-template-columns: 1fr; gap: 12px; }
   .filters { gap: 8px; }
   .filter-group-label { min-width: 60px; }
+  /* Cibles tactiles ≥ 44 px (audit design 31/12/2026). */
+  .filter-pill, .filter-reset { min-height: 44px; }
+  .fonda-switch { min-height: 44px; }
   .sets-grid { grid-template-columns: 1fr; gap: 10px; }
   .mobile-bar { display: flex; }
   .nlm-toolbar { display: none; }
@@ -986,13 +989,14 @@ a.fonda-cal-tuile .fonda-cal-tuile__etat { color: var(--fonda-green); }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-/* Accès enseignant bien visible sur l'accueil « Notions de la semaine ». */
+/* Accès enseignant discret, en bas de l'accueil « Notions de la semaine » : la page
+   s'adresse d'abord aux élèves (audit design 31/12/2026). */
 .fonda-cal-prof {
-  display: block; margin: 0 0 14px; padding: 13px 16px; border-radius: 11px;
-  background: var(--fonda-amber); color: var(--fonda-navy); font-weight: 800;
-  font-size: 15px; text-decoration: none;
+  display: inline-block; margin: 18px 0 0; padding: 12px 0; min-height: 44px;
+  color: var(--fonda-mut); font-weight: 600; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 3px;
 }
-.fonda-cal-prof:hover { filter: brightness(1.06); }
+.fonda-cal-prof:hover { color: var(--fonda-ink); }
 
 /* --- Entrée Devoirs faits (?fonda=1&page=df) : deux grands lots (Maths / Français),
    « Élève ou binôme suivant » en bouton secondaire (contour), badge de niveau --- */
@@ -1041,3 +1045,464 @@ a.fonda-cal-tuile .fonda-cal-tuile__etat { color: var(--fonda-green); }
   border: 2px solid var(--fonda-green); color: var(--fonda-ink); font-weight: 800; text-decoration: none;
 }
 .fonda-df-nav--fin .fonda-df-suivant { margin: 0; }
+
+/* =====================================================================================
+   FONDA — refonte « boîte à fiches » (31/12/2026, skill frontend-design)
+   Une seule audace : les notions sont des fiches bristol blanches à réglure Seyès
+   (grands carreaux, marge rouge) posées sur le navy. Le reste reste sobre.
+   Additif : sélecteurs préfixés #fondaRoot (priorité sur les règles ci-dessus) ;
+   moteur, carte-reponse-produite.js et prototype du temple inchangés.
+   ===================================================================================== */
+
+#fondaRoot {
+  --fonda-seyes:  #B9CBE6;
+  --fonda-marge:  #E0736B;
+  --fonda-bristol:#FDFDFD;
+  --fonda-texte:  'Atkinson Hyperlegible', var(--font);
+  font-family: var(--fonda-texte);
+  font-size: 16px; line-height: 1.5;
+}
+/* Réglure Seyès : interligne bleu tous les 24px + marge rouge verticale. */
+#fondaRoot .fonda-cal-tuile,
+#fondaRoot .fonda-carte-reponse-produite {
+  background-color: var(--fonda-bristol);
+  background-image:
+    linear-gradient(to right, transparent 34px, var(--fonda-marge) 34px, var(--fonda-marge) 36px, transparent 36px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 23px, var(--fonda-seyes) 23px, var(--fonda-seyes) 24px);
+  background-position: 0 0, 0 12px;
+}
+
+/* --- Titres : Poppins 800 ------------------------------------------------------------ */
+#fondaRoot h2 {
+  font-family: 'Poppins', sans-serif; font-weight: 800;
+  font-size: clamp(28px, 6vw, 38px); line-height: 1.1; letter-spacing: -.015em;
+  margin: 26px 0 6px; color: var(--fonda-ink);
+}
+#fondaRoot h3 { font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 20px; margin: 24px 0 10px; }
+
+/* --- Libellés : plus de capitales espacées (sauf le panneau à lettres) ---------------- */
+#fondaRoot .fonda-cal-bandeau__lbl,
+#fondaRoot .fonda-cal-legende__ttl,
+#fondaRoot .fonda-cal-periode__tag,
+#fondaRoot .fonda-cal-bilan__titre,
+#fondaRoot .fonda-df-matiere__titre,
+#fondaRoot .fonda-feedback__detail .fonda-feedback__lbl,
+#fondaRoot .fonda-feedback__profil {
+  text-transform: none; letter-spacing: 0;
+}
+#fondaRoot .fonda-cal-bandeau__lbl { font-size: 14px; }
+#fondaRoot .fonda-cal-legende__ttl,
+#fondaRoot .fonda-cal-bilan__titre { font-size: 13px; font-weight: 700; }
+#fondaRoot .fonda-cal-periode__tag { font-size: 12.5px; font-weight: 700; }
+#fondaRoot .fonda-df-matiere__titre { font-family: 'Poppins', sans-serif; font-size: 18px; }
+#fondaRoot .fonda-feedback__detail .fonda-feedback__lbl,
+#fondaRoot .fonda-feedback__profil { font-size: 12.5px; }
+#fondaRoot .fonda-cal-periode__meta h3 { text-transform: none; letter-spacing: 0; margin: 0; font-size: 18px; }
+
+#fondaRoot .fonda-cal-intro { border-left: 0; padding: 0; font-size: 15px; margin: 0 0 22px; }
+
+/* --- Fiches de la semaine ------------------------------------------------------------ */
+#fondaRoot .fonda-cal-tuiles--accueil {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px;
+  margin: 0 0 30px;
+}
+#fondaRoot .fonda-cal-tuile {
+  max-width: none; color: var(--fonda-card-ink);
+  border: 0; border-radius: 4px 4px 4px 4px;
+  padding: 0 16px 14px 50px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 30px -12px rgba(0,0,0,.55);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+#fondaRoot .fonda-cal-tuiles--accueil .fonda-cal-tuile { min-height: 168px; display: flex; flex-direction: column; }
+#fondaRoot .fonda-cal-tuiles--accueil .fonda-cal-tuile:nth-child(odd)  { transform: rotate(-.6deg); }
+#fondaRoot .fonda-cal-tuiles--accueil .fonda-cal-tuile:nth-child(even) { transform: rotate(.5deg); }
+#fondaRoot a.fonda-cal-tuile:hover,
+#fondaRoot a.fonda-cal-tuile:focus-visible {
+  transform: translateY(-3px) rotate(0deg);
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 22px 36px -14px rgba(0,0,0,.65);
+}
+#fondaRoot a.fonda-cal-tuile:focus-visible { outline: 3px solid var(--fonda-amber); outline-offset: 4px; }
+
+/* Onglet de matière, accroché en haut de la fiche (couleur = matière, texte = nom). */
+#fondaRoot .fonda-cal-tuile__mat {
+  align-self: flex-start; display: inline-block;
+  margin: 0 0 10px; padding: 4px 12px 5px; border-radius: 0 0 8px 8px;
+  font-size: 13.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  color: var(--fonda-navy);
+}
+#fondaRoot .fonda-cal-tuile__mat--maths { background: var(--fonda-maths); color: var(--fonda-navy); }
+#fondaRoot .fonda-cal-tuile__mat--fr    { background: var(--fonda-fr);    color: var(--fonda-navy); }
+#fondaRoot .fonda-cal-tuile__nom {
+  font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 19px; line-height: 1.25;
+  margin: 0 0 14px; padding-right: 40px; color: var(--fonda-card-ink);
+}
+#fondaRoot .fonda-cal-tuile__etoiles { top: 10px; right: 12px; color: #B7791F; font-size: 15px; }
+#fondaRoot .fonda-cal-tuile__pied { margin-top: auto; font-size: 13.5px; color: #4A5A72; gap: 10px; }
+/* La difficulté : une pastille de couleur, toujours doublée de son texte. */
+#fondaRoot .fonda-cal-tuile__diff::before {
+  content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 6px; vertical-align: 0; background: #A0AEC0;
+}
+#fondaRoot .fonda-cal-tuile--rouge .fonda-cal-tuile__diff::before { background: var(--fonda-diff-rouge); }
+#fondaRoot .fonda-cal-tuile--ambre .fonda-cal-tuile__diff::before { background: var(--fonda-diff-ambre); }
+#fondaRoot .fonda-cal-tuile--vert  .fonda-cal-tuile__diff::before { background: var(--fonda-diff-vert); }
+#fondaRoot .fonda-cal-tuile__etat { font-weight: 700; color: #5B6B80; }
+#fondaRoot a.fonda-cal-tuile .fonda-cal-tuile__etat {
+  color: #fff; background: var(--fonda-navy); border-radius: 999px;
+  padding: 7px 16px; font-size: 14px;
+}
+#fondaRoot a.fonda-cal-tuile:hover .fonda-cal-tuile__etat { background: var(--fonda-green-d); }
+#fondaRoot .fonda-cal-tuile--planifiee { opacity: 1; filter: none; background-image: none; background-color: #C9D3E0; box-shadow: none; }
+
+/* Fiches du calendrier : plus petites, même papier. */
+#fondaRoot .fonda-cal-tuiles:not(.fonda-cal-tuiles--accueil) .fonda-cal-tuile { padding: 0 12px 10px 46px; }
+#fondaRoot .fonda-cal-tuiles:not(.fonda-cal-tuiles--accueil) .fonda-cal-tuile__nom { font-size: 15.5px; margin-bottom: 8px; }
+
+/* --- Navigation : des liens texte ---------------------------------------------------- */
+#fondaRoot .fonda-cal-liens--texte { gap: 4px 26px; }
+#fondaRoot .fonda-lien-texte {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--fonda-ink); font-weight: 700; font-size: 15px;
+  text-decoration: underline; text-decoration-color: var(--fonda-line);
+  text-decoration-thickness: 2px; text-underline-offset: 6px;
+}
+#fondaRoot .fonda-lien-texte:hover { text-decoration-color: var(--fonda-green); }
+#fondaRoot a:focus-visible,
+#fondaRoot button:focus-visible { outline: 3px solid var(--fonda-amber); outline-offset: 3px; border-radius: 4px; }
+
+/* Pied de page : plus de filet blanc sur le navy. */
+body[data-theme="fonda"] .footer { border-top: 1px solid var(--fonda-line); color: var(--fonda-mut); }
+
+/* --- Page d'une fiche ---------------------------------------------------------------- */
+#fondaRoot .fonda-compteur {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin: 4px 0 16px; color: var(--fonda-mut); font-size: 15px; font-weight: 700;
+}
+#fondaRoot .fonda-compteur__pastilles { display: inline-flex; gap: 6px; }
+#fondaRoot .fonda-compteur__pastille {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--fonda-line); box-sizing: border-box;
+}
+#fondaRoot .fonda-compteur__pastille--faite { background: var(--fonda-green); border-color: var(--fonda-green); }
+#fondaRoot .fonda-compteur__pastille--courante { border-color: var(--fonda-amber); background: var(--fonda-amber); transform: scale(1.25); }
+
+#fondaRoot .fonda-carte-reponse-produite {
+  border-radius: 4px; padding: 30px 26px 24px 54px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 24px 50px -16px rgba(0,0,0,.6);
+}
+#fondaRoot .fonda-question { font-size: 22px; line-height: 1.45; font-weight: 700; }
+#fondaRoot .fonda-reponse-input { font-family: var(--fonda-texte); font-size: 18px; background: #fff; }
+#fondaRoot .fonda-reponse-input:focus { border-color: #3E73B5; box-shadow: 0 0 0 3px rgba(62,115,181,.25); }
+#fondaRoot .fonda-valider {
+  font-family: var(--fonda-texte); font-size: 17px; min-height: 48px; padding: 12px 28px;
+  border-radius: 999px; margin-top: 14px;
+}
+#fondaRoot .fonda-carte-suivante { margin-top: 18px; color: #10371a; }
+#fondaRoot .fonda-feedback__accept code { font-family: var(--fonda-texte); }
+
+@media (max-width: 480px) {
+  #fondaRoot .fonda-cal-tuile { padding-left: 46px; }
+  #fondaRoot .fonda-carte-reponse-produite { padding: 22px 18px 18px 48px; }
+  #fondaRoot .fonda-question { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fondaRoot .fonda-cal-tuile { transition: none; }
+  #fondaRoot .fonda-cal-tuiles--accueil .fonda-cal-tuile,
+  #fondaRoot a.fonda-cal-tuile:hover,
+  #fondaRoot a.fonda-cal-tuile:focus-visible { transform: none; }
+}
+
+/* --- Sélecteur de niveau : grosses étiquettes bristol (retour d'Éric, 31/12/2026) --- */
+#fondaRoot .fonda-niveau-picker { gap: 18px; margin-bottom: 28px; }
+#fondaRoot .fonda-niveau-picker__titre {
+  font-family: 'Poppins', var(--font); font-weight: 800; font-size: 22px; color: var(--fonda-ink);
+}
+#fondaRoot .fonda-niveau-picker__grille {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 16px; max-width: 520px;
+}
+#fondaRoot .fonda-niveau-picker__bouton {
+  display: flex; align-items: center; justify-content: center; min-height: 88px;
+  background: var(--fonda-bristol); color: var(--fonda-card-ink);
+  border: 0; border-radius: 6px; border-top: 6px solid var(--fonda-amber);
+  font-family: 'Poppins', var(--font); font-weight: 800; font-size: 30px; letter-spacing: -.5px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 28px -12px rgba(0,0,0,.65);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+#fondaRoot .fonda-niveau-picker__bouton:hover,
+#fondaRoot .fonda-niveau-picker__bouton:focus-visible {
+  transform: translateY(-4px); box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 22px 34px -12px rgba(0,0,0,.7);
+}
+#fondaRoot .fonda-niveau-picker__bouton:focus-visible { outline: 3px solid var(--fonda-amber); outline-offset: 3px; }
+
+/* --- Invitation « crayon et feuille » au-dessus de la fiche ------------------------- */
+#fondaRoot .fonda-crayon {
+  display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: center;
+  margin: 0 0 18px; color: var(--fonda-ink);
+  font-family: var(--fonda-texte); font-size: 17px; line-height: 1.4;
+}
+#fondaRoot .fonda-crayon__icone {
+  grid-row: 1 / span 2; width: 34px; height: 34px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(45 16 16)'%3E%3Crect x='12' y='2' width='8' height='20' rx='1' fill='%23E0A43B' stroke='%23FDFDFD' stroke-width='1.5'/%3E%3Crect x='12' y='2' width='8' height='4' fill='%23F2A7C3' stroke='%23FDFDFD' stroke-width='1.5'/%3E%3Cpath d='M12 22 L16 30 L20 22 Z' fill='%23F6E7C6' stroke='%23FDFDFD' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M15 28 L16 30 L17 28 Z' fill='%23FDFDFD'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  transform-origin: 20% 85%;
+  animation: fonda-crayon-ecrit .45s ease-in-out .3s 4 alternate;
+}
+#fondaRoot .fonda-crayon__texte { grid-column: 2; }
+#fondaRoot .fonda-crayon__trait {
+  grid-column: 2; display: block; height: 10px; width: min(100%, 420px); margin-top: 4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6 C 15 1, 25 9, 40 5 S 65 2, 80 6 S 105 8, 119 3' fill='none' stroke='%23E0A43B' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") left center / 100% 100% no-repeat;
+  clip-path: inset(0 100% 0 0);
+  animation: fonda-crayon-trait 1.6s cubic-bezier(.6,.05,.3,1) .3s forwards;
+}
+@keyframes fonda-crayon-ecrit {
+  from { transform: rotate(-6deg) translateX(0); }
+  to   { transform: rotate(6deg) translateX(2px); }
+}
+@keyframes fonda-crayon-trait { to { clip-path: inset(0 0 0 0); } }
+
+@media (max-width: 480px) {
+  #fondaRoot .fonda-niveau-picker__grille { grid-template-columns: repeat(2, 1fr); }
+  #fondaRoot .fonda-crayon { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fondaRoot .fonda-niveau-picker__bouton { transition: none; }
+  #fondaRoot .fonda-niveau-picker__bouton:hover,
+  #fondaRoot .fonda-niveau-picker__bouton:focus-visible { transform: none; }
+  #fondaRoot .fonda-crayon__icone { animation: none; }
+  #fondaRoot .fonda-crayon__trait { animation: none; clip-path: none; }
+}
+
+/* ============================================
+   BOX (thème clair) — refonte « boîte à fiches » (31/12/2026)
+   Même famille que FONDA : bristol Seyès, titres Poppins, texte des cartes en
+   Atkinson. Additif : ne touche ni #fondaRoot ni la cheminée (js/chimney.js).
+   ============================================ */
+:root {
+  --box-encre:   #1D2F4A;
+  --box-seyes:   #D9E3F1;
+  --box-marge:   #E0736B;
+  --box-bristol: #FFFFFF;
+  --box-reponse: #FFF8E6;
+  --box-titre:   'Poppins', var(--font);
+  --box-texte:   'Atkinson Hyperlegible', var(--font);
+  --box-lignes:  repeating-linear-gradient(180deg, transparent 0 31px, var(--box-seyes) 31px 32px);
+}
+
+/* Accueil : une grande feuille réglée */
+.hero {
+  background:
+    linear-gradient(90deg, transparent 0 calc(50% - 470px), var(--box-marge) calc(50% - 470px) calc(50% - 468px), transparent calc(50% - 468px)),
+    var(--box-lignes), #FBFCFE;
+  background-position: 0 0, 0 22px, 0 0;
+  border-bottom: 1px solid var(--box-seyes);
+}
+.hero__title {
+  font-family: var(--box-titre); font-weight: 800; font-size: clamp(34px, 5.4vw, 58px);
+  line-height: 1.05; letter-spacing: -1.2px; color: var(--box-encre);
+}
+.hero__subtitle { color: #3D5170; }
+.hero__logo-box { transform: rotate(-3deg); box-shadow: 0 2px 0 rgba(0,0,0,.08), 0 22px 40px -18px rgba(29,47,74,.55); }
+.hero__cta { border-radius: 999px; padding: 14px 32px; font-size: 17px; }
+
+/* Encarts : fiches blanches, plus de bordures pastel */
+.section-panel,
+.section-panel--rose, .section-panel--blue, .section-panel--amber {
+  background: var(--box-bristol); border: 0; border-radius: 6px;
+  box-shadow: 0 1px 0 rgba(29,47,74,.08), 0 18px 40px -24px rgba(29,47,74,.45);
+}
+.section-title {
+  font-family: var(--box-titre); font-weight: 800; color: var(--box-encre);
+  letter-spacing: -.4px;
+}
+
+.method__card { background: #F4F6FA; border-radius: 6px; }
+.method__card:hover { box-shadow: none; transform: none; }
+.method__icon { width: 36px; height: 36px; color: var(--chimney-red); margin-bottom: 14px; }
+.method__icon svg { width: 100%; height: 100%; display: block; }
+.method__title { font-family: var(--box-titre); color: var(--box-encre); }
+
+.guide-toggle, .guide { background: #F4F6FA; }
+.guide-toggle { border-radius: 6px; }
+
+/* Filtres : libellés en minuscules, pastilles nettes */
+.filter-group-label {
+  text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--box-encre);
+}
+.filter-pill { font-size: 14px; padding: 6px 15px; border-color: #CBD5E1; }
+.filter-pill.active { background: var(--box-encre); border-color: var(--box-encre); }
+
+/* Jeux de fiches : fiches bristol, marge colorée par matière (couleur inline) */
+.sets-grid { gap: 18px; }
+.set-card {
+  background: var(--box-bristol);
+  border-radius: 4px; border-left-width: 6px;
+  box-shadow: 0 1px 0 rgba(29,47,74,.1), 0 10px 22px -14px rgba(29,47,74,.5);
+  padding: 18px 18px 16px 20px;
+}
+.set-card:hover {
+  background: var(--box-bristol);
+  transform: translateY(-3px) rotate(-.4deg);
+  box-shadow: 0 1px 0 rgba(29,47,74,.1), 0 18px 30px -14px rgba(29,47,74,.55);
+}
+.set-card__notion { font-family: var(--box-titre); font-weight: 700; color: var(--box-encre); font-size: 16px; letter-spacing: -.1px; }
+.set-card__count { background: #F4F6FA; color: var(--box-encre); }
+
+/* Révision : la carte devient une fiche bristol */
+.review-meta { font-family: var(--box-titre); color: var(--box-encre); }
+.progress-bar { height: 12px; border-radius: 6px; background: #D5DCE6; }
+.progress-bar__fill { border-radius: 6px; }
+.progress-bar--cases {
+  border-radius: 0;
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--n) - 3px), transparent 0 calc(100% / var(--n)));
+          mask-image: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--n) - 3px), transparent 0 calc(100% / var(--n)));
+}
+.progress-bar--cases .progress-bar__fill { border-radius: 0; }
+.progress-info__encourage { font-family: var(--box-titre); }
+
+.nlm-card__front, .nlm-card__back {
+  border-radius: 6px; color: var(--box-encre);
+  box-shadow: 0 1px 0 rgba(29,47,74,.12), 0 28px 50px -22px rgba(29,47,74,.6);
+}
+.nlm-card__front {
+  background:
+    linear-gradient(90deg, transparent 0 46px, var(--box-marge) 46px 48px, transparent 48px),
+    var(--box-lignes), var(--box-bristol);
+  background-position: 0 0, 0 10px, 0 0;
+}
+.nlm-card__back {
+  background:
+    linear-gradient(90deg, transparent 0 46px, var(--box-marge) 46px 48px, transparent 48px),
+    var(--box-lignes), var(--box-reponse);
+  background-position: 0 0, 0 10px, 0 0;
+}
+.nlm-card__top-bar { padding: 12px 24px 0 64px; }
+.nlm-card__badge {
+  text-transform: none; letter-spacing: 0; font-size: 15px; color: #5B6B7F; padding: 12px 24px 0 64px;
+}
+.nlm-card__top-bar .nlm-card__badge { padding: 2px 0; }
+.nlm-card__badge--answer { color: #8A5A12; }
+.nlm-card__difficulty {
+  text-transform: none; letter-spacing: 0; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; padding: 3px 0;
+}
+.nlm-card__difficulty::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.nlm-card__difficulty--facile { background: transparent; color: #2E7D46; }
+.nlm-card__difficulty--moyen { background: transparent; color: #A86A0B; }
+.nlm-card__difficulty--difficile { background: transparent; color: #B42318; }
+.nlm-card__content { padding: 20px 32px 28px 64px; }
+.nlm-card__text { font-family: var(--box-texte); font-weight: 700; color: var(--box-encre); }
+.nlm-card__answer-text { font-family: var(--box-texte); color: var(--box-encre); }
+.nlm-card__hint { color: #5B6B7F; border-top: 0; font-size: 15px; }
+.nlm-card:hover .nlm-card__hint { color: var(--box-encre); }
+
+/* Boutons « Je savais / Je ne savais pas » : plus grands, étiquettes toujours visibles */
+.nlm-toolbar { gap: 44px; margin-bottom: 48px; }
+.nlm-btn--wrong, .nlm-btn--right { width: 88px; height: 88px; }
+.nlm-btn--wrong:hover, .nlm-btn--right:hover { transform: scale(1.06); }
+.nlm-btn__label { opacity: 1; bottom: -30px; font-size: 15px; }
+.nlm-btn:focus-visible { outline: 3px solid var(--box-encre); outline-offset: 4px; }
+.done-result__title, .done-result__score { font-family: var(--box-titre); color: var(--box-encre); }
+
+@media (max-width: 768px) {
+  .hero { background: var(--box-lignes), #FBFCFE; background-position: 0 22px, 0 0; }
+  .hero__logo-box { transform: rotate(-2deg); }
+  .nlm-card__top-bar, .nlm-card__badge { padding-left: 52px; }
+  .nlm-card__content { padding: 16px 20px 22px 52px; }
+  .nlm-card__front, .nlm-card__back {
+    background-size: auto; /* les marges suivent */
+  }
+  .nlm-card__front { background-image: linear-gradient(90deg, transparent 0 36px, var(--box-marge) 36px 38px, transparent 38px), var(--box-lignes), linear-gradient(var(--box-bristol), var(--box-bristol)); }
+  .nlm-card__back  { background-image: linear-gradient(90deg, transparent 0 36px, var(--box-marge) 36px 38px, transparent 38px), var(--box-lignes), linear-gradient(var(--box-reponse), var(--box-reponse)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .set-card, .set-card:hover { transition: none; transform: none; }
+  .nlm-card__inner { transition: none; }
+}
+
+/* ============================================
+   BOX — fiches manipulables : paquets, pile, lancer (31/12/2026)
+   ============================================ */
+:root { --box-ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+
+/* Catalogue : chaque jeu est un petit paquet avec un onglet intercalaire.
+   ::after = fiche du dessus (avec la marge couleur matière), ::before = fiches
+   du dessous. Le fond de .set-card reste transparent : dans un contexte isolé,
+   les calques négatifs se peignent au-dessus du fond de l'élément lui-même. */
+.sets-grid { gap: 34px 22px; padding-top: 16px; }
+.set-card, .set-card:hover {
+  position: relative; isolation: isolate;
+  background: transparent; border-left: 0; box-shadow: none;
+  padding-left: 26px; transform: none;
+  transition: transform 240ms var(--box-ease-out);
+}
+.set-card::before, .set-card::after {
+  content: ''; position: absolute; inset: 0;
+  background: var(--box-bristol); border-radius: 4px;
+}
+.set-card::after {
+  z-index: -1; border-left: 6px solid var(--mat, var(--box-encre));
+  box-shadow: 0 1px 0 rgba(29,47,74,.1), 0 10px 22px -14px rgba(29,47,74,.5);
+  transition: box-shadow 240ms var(--box-ease-out);
+}
+.set-card::before {
+  z-index: -2; border: 1px solid #E3E8F0;
+  transform: translate(6px, 6px) rotate(1.8deg);
+  box-shadow: -14px 4px 0 -1px #fff, -14px 4px 0 0 #E3E8F0, 0 8px 16px -10px rgba(29,47,74,.45);
+  transition: transform 260ms var(--box-ease-out);
+}
+.set-card__count {
+  position: absolute; top: -24px; right: 14px; z-index: -1;
+  background: var(--box-bristol); color: var(--box-encre);
+  border-top: 4px solid var(--mat, var(--box-encre));
+  border-radius: 6px 6px 0 0; padding: 4px 12px 10px;
+  font-family: var(--box-titre); font-weight: 700; font-size: 12px;
+  box-shadow: 0 -2px 8px -4px rgba(29,47,74,.35);
+  transition: transform 240ms var(--box-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .set-card:hover { transform: translateY(-5px); }
+  .set-card:hover::after { box-shadow: 0 1px 0 rgba(29,47,74,.1), 0 20px 30px -14px rgba(29,47,74,.55); }
+  .set-card:hover::before { transform: translate(12px, 4px) rotate(4.5deg); }
+  .set-card:hover .set-card__count { transform: translateY(-4px); }
+}
+.set-card:active { transform: translateY(-2px) scale(.985); }
+
+/* Révision : une pile visible sous la fiche du dessus */
+.nlm-card { position: relative; isolation: isolate; margin-bottom: 34px; }
+.nlm-card::before, .nlm-card::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: var(--box-bristol); border-radius: 6px;
+  border: 1px solid #E3E8F0;
+  box-shadow: 0 14px 26px -18px rgba(29,47,74,.55);
+  transition: opacity 200ms ease, transform 260ms var(--box-ease-out);
+}
+.nlm-card::before { transform: translate(7px, 9px) rotate(1.4deg); }
+.nlm-card::after  { transform: translate(-6px, 15px) rotate(-1.8deg); }
+.nlm-card[data-pile="1"]::after,
+.nlm-card[data-pile="0"]::after,
+.nlm-card[data-pile="0"]::before { opacity: 0; }
+
+/* Retournement : la fiche se soulève, dépasse un peu, puis se pose */
+.nlm-card__inner { transition: none; }
+.nlm-card.flipped .nlm-card__inner { animation: boxRetourne 560ms var(--box-ease-out) both; }
+@keyframes boxRetourne {
+  0%   { transform: rotateY(0) scale(1); }
+  55%  { transform: rotateY(192deg) scale(1.035); }
+  100% { transform: rotateY(180deg) scale(1); }
+}
+
+/* La fiche suivante remonte de la pile */
+.nlm-card--arrive .nlm-card__inner { animation: boxArrive 300ms var(--box-ease-out) both; }
+@keyframes boxArrive {
+  from { transform: translate(7px, 9px) rotate(1.4deg) scale(.985); }
+  to   { transform: none; }
+}
+.nlm-card--ghost::before, .nlm-card--ghost::after { display: none; }
+.nlm-card.nlm-card--ghost .nlm-card__inner { animation: none; transform: rotateY(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .set-card, .set-card::before, .set-card::after, .set-card__count, .nlm-card::before, .nlm-card::after { transition: none; }
+  .set-card:hover, .set-card:active, .set-card:hover::before { transform: none; }
+  .set-card:hover .set-card__count { transform: none; }
+  .nlm-card.flipped .nlm-card__inner { animation: none; transform: rotateY(180deg); }
+  .nlm-card--arrive .nlm-card__inner { animation: none; }
+}

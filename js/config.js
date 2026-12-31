@@ -13,18 +13,19 @@ const BOX_CONFIG = {
   // INACTIF tant qu'Éric ne l'active pas : les envois échouent, la file reste locale.
   WEBHOOK_FONDA_EVENTS: 'https://n8n.srv868991.hstgr.cloud/webhook/box-fonda-events',
 
-  // Couleurs par matiere (fond et texte du badge)
+  // Couleurs par matiere (fond et texte du badge). Texte ≥ 4,5:1 sur son fond
+  // (WCAG AA, audit design 31/12/2026) ; la bordure garde la teinte vive.
   MATIERES: {
-    'Francais':            { bg: '#dbeafe', color: '#2563eb', border: '#2563eb' },
-    'Mathematiques':       { bg: '#ede9fe', color: '#7c3aed', border: '#7c3aed' },
-    'Histoire-Geographie': { bg: '#fef3c7', color: '#d97706', border: '#d97706' },
-    'Histoire-Geo':        { bg: '#fef3c7', color: '#d97706', border: '#d97706' },
-    'SVT':                 { bg: '#dcfce7', color: '#16a34a', border: '#16a34a' },
-    'Physique-Chimie':     { bg: '#cffafe', color: '#0891b2', border: '#0891b2' },
-    'Anglais':             { bg: '#fce7f3', color: '#db2777', border: '#db2777' },
-    'Espagnol':            { bg: '#fee2e2', color: '#dc2626', border: '#dc2626' },
+    'Francais':            { bg: '#dbeafe', color: '#1d4ed8', border: '#2563eb' },
+    'Mathematiques':       { bg: '#ede9fe', color: '#6d28d9', border: '#7c3aed' },
+    'Histoire-Geographie': { bg: '#fef3c7', color: '#92400e', border: '#d97706' },
+    'Histoire-Geo':        { bg: '#fef3c7', color: '#92400e', border: '#d97706' },
+    'SVT':                 { bg: '#dcfce7', color: '#166534', border: '#16a34a' },
+    'Physique-Chimie':     { bg: '#cffafe', color: '#0e7490', border: '#0891b2' },
+    'Anglais':             { bg: '#fce7f3', color: '#be185d', border: '#db2777' },
+    'Espagnol':            { bg: '#fee2e2', color: '#b91c1c', border: '#dc2626' },
     'Technologie':         { bg: '#f1f5f9', color: '#475569', border: '#475569' },
-    'Autre':               { bg: '#f1f5f9', color: '#64748b', border: '#64748b' }
+    'Autre':               { bg: '#f1f5f9', color: '#475569', border: '#64748b' }
   },
 
   // Niveaux dans l'ordre

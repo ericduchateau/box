@@ -231,7 +231,10 @@
   // css/style.css (.fonda-lockup/.fonda-sign/.fonda-header__back). Chantier visuel
   // uniquement (docs/box-fonda-design/BRIEF.md) : navigation plein-rechargement,
   // pas de repaint en place — cohérent avec App.goFonda() côté BOX.
-  function construireHeader() {
+  // `versBox` : seul l'accueil « Notions de la semaine » (et le sélecteur de niveau tant
+  // qu'aucun niveau n'est mémorisé) ramène à BOX ; partout ailleurs, « Retour » ramène
+  // à l'accueil FONDA (demande d'Éric, 31/12/2026).
+  function construireHeader({ versBox = false } = {}) {
     const header = document.createElement('div');
     header.className = 'fonda-header';
 
@@ -274,8 +277,8 @@
 
     const retour = document.createElement('a');
     retour.className = 'fonda-header__back';
-    retour.href = window.location.pathname;
-    retour.textContent = '← Retour à BOX';
+    retour.href = versBox ? window.location.pathname : `${window.location.pathname}?fonda=1`;
+    retour.textContent = versBox ? '← Retour à BOX' : '← Retour';
 
     header.append(lockup, retour);
     return header;
@@ -325,7 +328,7 @@
   // au lieu de la page niveau ; toujours les 4 niveaux par défaut.
   function rendreSelecteurNiveau(root, { semaineEntry, semaineParam, accueil = false } = {}) {
     root.innerHTML = '';
-    root.appendChild(construireHeader());
+    root.appendChild(construireHeader({ versBox: accueil && !lireNiveauMemorise() }));
 
     // Calendrier v2 : une entrée de bande (sans niveau_cible) vaut pour chacun de ses niveaux.
     const niveauxProgrammes = !accueil && semaineEntry && Array.isArray(semaineEntry.entrees)
@@ -584,6 +587,24 @@
     return (r && typeof r.nom_affiche === 'string' && r.nom_affiche.trim()) ? r : BADGE_SANS_NOM;
   }
 
+  // Invitation « crayon + brouillon » au-dessus de la carte : le crayon trace un trait une
+  // fois au chargement (CSS, coupé si l'utilisateur demande moins de mouvement).
+  function construireInviteCrayon() {
+    const p = document.createElement('p');
+    p.className = 'fonda-crayon';
+    const icone = document.createElement('span');
+    icone.className = 'fonda-crayon__icone';
+    icone.setAttribute('aria-hidden', 'true');
+    const texte = document.createElement('span');
+    texte.className = 'fonda-crayon__texte';
+    texte.textContent = 'Sors un crayon et une feuille : ta tête réfléchit mieux quand ta main écrit.';
+    const trait = document.createElement('span');
+    trait.className = 'fonda-crayon__trait';
+    trait.setAttribute('aria-hidden', 'true');
+    p.append(icone, texte, trait);
+    return p;
+  }
+
   // Rendu d'un paquet de cartes, une à la fois, via le composant T2 — "Carte
   // suivante" après chaque résultat, écran de fin en bout de paquet. `contexte.niveau`
   // optionnel (présent pour un vrai défi résolu par calendrier, absent pour un paquet
@@ -604,9 +625,23 @@
     titre.textContent = libre ? lot.notion : `Défi ${lot.notion} — niveau ${contexte.niveau}`;
     root.appendChild(titre);
 
+    // Compteur : texte « Carte n / N » (lu par les lecteurs d'écran) + pastilles visuelles.
     const compteur = document.createElement('p');
-    compteur.className = 'fonda-message';
+    compteur.className = 'fonda-compteur';
+    const compteurTexte = document.createElement('span');
+    compteurTexte.className = 'fonda-compteur__texte';
+    const pastilles = document.createElement('span');
+    pastilles.className = 'fonda-compteur__pastilles';
+    pastilles.setAttribute('aria-hidden', 'true');
+    lot.cartes.forEach(() => {
+      const pastille = document.createElement('span');
+      pastille.className = 'fonda-compteur__pastille';
+      pastilles.appendChild(pastille);
+    });
+    compteur.append(compteurTexte, pastilles);
     root.appendChild(compteur);
+
+    root.appendChild(construireInviteCrayon());
 
     const carteHost = document.createElement('div');
     root.appendChild(carteHost);
@@ -614,7 +649,7 @@
     const suivant = document.createElement('button');
     suivant.type = 'button';
     suivant.className = 'fonda-valider fonda-carte-suivante';
-    suivant.textContent = 'Carte suivante →';
+    suivant.textContent = 'Carte suivante';
     suivant.style.display = 'none';
     root.appendChild(suivant);
 
@@ -633,7 +668,10 @@
 
     function afficherCarteCourante() {
       if (index >= lot.cartes.length) { afficherFin(); return; }
-      compteur.textContent = `Carte ${index + 1} / ${lot.cartes.length}`;
+      compteurTexte.textContent = `Carte ${index + 1} / ${lot.cartes.length}`;
+      Array.from(pastilles.children).forEach((pastille, i) => {
+        pastille.className = `fonda-compteur__pastille${i < index ? ' fonda-compteur__pastille--faite' : ''}${i === index ? ' fonda-compteur__pastille--courante' : ''}`;
+      });
       suivant.style.display = 'none';
       window.FondaCarteReponseProduite.montrerCarteReponseProduite(carteHost, {
         moteur,
@@ -1172,7 +1210,7 @@
     etoiles.setAttribute('title', c.libellePalier);
     etoiles.setAttribute('aria-hidden', 'true');
     const pied = el('div', 'fonda-cal-tuile__pied');
-    pied.append(el('span', 'fonda-cal-tuile__diff', c.libelleDifficulte), el('span', 'fonda-cal-tuile__etat', c.setId ? 'Disponible →' : 'En préparation'));
+    pied.append(el('span', 'fonda-cal-tuile__diff', c.libelleDifficulte), el('span', 'fonda-cal-tuile__etat', c.setId ? 'Commencer' : 'En préparation'));
     tuile.append(
       etoiles,
       el('div', `fonda-cal-tuile__mat fonda-cal-tuile__mat--${c.matiere === 'maths' ? 'maths' : 'fr'}`, c.libelleMatiere),
@@ -1303,31 +1341,36 @@
     const vue = notionsDeLaSemaine({ calendrier, catalogue, referentiel, bande, maintenant: new Date() });
 
     root.innerHTML = '';
-    root.appendChild(construireHeader());
+    root.appendChild(construireHeader({ versBox: true }));
     root.appendChild(construireBandeau(vue.bandeau));
     root.appendChild(el('h2', '', 'Notions de la semaine'));
     let sousTitre;
     if (!vue.semaine || vue.cases.length === 0) sousTitre = `Pas de fiche programmée cette semaine pour les ${LIBELLES_BANDE[bande]}.`;
-    else if (vue.reprise) sousTitre = `À la reprise — semaine ${vue.semaine.isoWeek} (${vue.semaine.plage}) · ${LIBELLES_BANDE[bande]}`;
-    else sousTitre = `Semaine ${vue.semaine.isoWeek} (${vue.semaine.plage}) · ${LIBELLES_BANDE[bande]}`;
+    else if (vue.reprise) sousTitre = `À la reprise : semaine ${vue.semaine.isoWeek} (${vue.semaine.plage}), pour les ${LIBELLES_BANDE[bande]}`;
+    else sousTitre = `Semaine ${vue.semaine.isoWeek} (${vue.semaine.plage}), pour les ${LIBELLES_BANDE[bande]}`;
     root.appendChild(el('p', 'fonda-cal-intro', sousTitre));
     if (vue.cases.length > 0) {
       const tuiles = el('div', 'fonda-cal-tuiles fonda-cal-tuiles--accueil');
       vue.cases.forEach((c) => tuiles.appendChild(construireTuile(c)));
       root.appendChild(tuiles);
     }
-    // Accès enseignant direct : liens du niveau pour la semaine AFFICHÉE (week-end, reprise
-    // après les vacances), transmise explicitement à la page niveau.
-    const prof = el('a', 'fonda-cal-prof', `Défis de la semaine (${niveau}) — liens à partager →`);
-    prof.href = hrefFonda({ page: 'niveau', niveau, semaine: vue.semaine ? String(vue.semaine.isoWeek) : null });
-    root.appendChild(prof);
-    const liens = el('div', 'fonda-cal-liens');
+    // Liens texte (refonte « boîte à fiches », 31/12/2026) : les tuiles portent l'action
+    // principale, la navigation reste discrète.
+    const liens = el('nav', 'fonda-cal-liens fonda-cal-liens--texte');
+    liens.setAttribute('aria-label', 'Autres pages');
+    const enTexte = (a) => { a.className = 'fonda-lien-texte'; return a; };
     liens.append(
-      lienRetour('Voir le calendrier', { page: 'calendrier', bande }),
-      lienRetour(`Changer de niveau (${niveau})`, { choix: 'niveau' }),
-      construireLienIndex(),
+      enTexte(lienRetour('Calendrier', { page: 'calendrier', bande })),
+      enTexte(lienRetour(`Changer de niveau (${niveau})`, { choix: 'niveau' })),
+      enTexte(construireLienIndex('Toutes les notions')),
     );
     root.appendChild(liens);
+    // Accès enseignant : liens du niveau pour la semaine AFFICHÉE (week-end, reprise
+    // après les vacances), transmise explicitement à la page niveau. Placé en DERNIER et
+    // discret (audit design 31/12/2026) : la page s'adresse d'abord aux élèves.
+    const prof = el('a', 'fonda-cal-prof', `Espace profs : liens des défis (${niveau})`);
+    prof.href = hrefFonda({ page: 'niveau', niveau, semaine: vue.semaine ? String(vue.semaine.isoWeek) : null });
+    root.appendChild(prof);
   }
 
   // --- Entrée Devoirs faits (?fonda=1&page=df) ----------------------------------------
