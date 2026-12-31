@@ -1,0 +1,113 @@
+{
+  "schema": "lot-fonda/v1",
+  "set_id": "set_fonda_grandeurs-mesures_nI_03",
+  "notion_id": "maths.grandeurs-mesures",
+  "palier": "nI",
+  "matiere": "Mathématiques",
+  "notion": "Maîtriser grandeurs, mesures et unités",
+  "niveau": "Fondamentaux — Initial (accessible)",
+  "revue_carte_par_carte": true,
+  "nb_cartes": 6,
+  "date_creation": "2026-12-30",
+  "cartes": [
+    {
+      "item_id": "it01",
+      "numero": 1,
+      "question": "Un sac de farine pèse 2,5 kg. Complète : 2,5 kg = … g",
+      "reponse": "2500 g",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "2500 g",
+        "2500",
+        "2 500 g",
+        "2 500"
+      ],
+      "contexte": "sac-farine-conversion-kg-g",
+      "set_id": "set_fonda_grandeurs-mesures_nI_03",
+      "notion_id": "maths.grandeurs-mesures",
+      "unite": "g"
+    },
+    {
+      "item_id": "it02",
+      "numero": 2,
+      "question": "Une récréation à l'école dure à peu près : A) 15 min   B) 15 h   C) 15 s. Quelle est la bonne réponse (A, B ou C) ?",
+      "reponse": "A",
+      "difficulte": "facile",
+      "palier": "nI",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "A"
+      ],
+      "contexte": "recreation-duree-qcm",
+      "set_id": "set_fonda_grandeurs-mesures_nI_03",
+      "notion_id": "maths.grandeurs-mesures"
+    },
+    {
+      "item_id": "it03",
+      "numero": 3,
+      "question": "Un carreau de faïence est un carré de 14 cm de côté. Quel est son périmètre ?",
+      "reponse": "56 cm",
+      "difficulte": "facile",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "56 cm",
+        "56"
+      ],
+      "contexte": "carrelage-carre-perimetre",
+      "set_id": "set_fonda_grandeurs-mesures_nI_03",
+      "notion_id": "maths.grandeurs-mesures",
+      "unite": "cm"
+    },
+    {
+      "item_id": "it04",
+      "numero": 4,
+      "question": "Un seau rempli d'eau contient environ : A) 10 mL   B) 10 L   C) 10 cm. Quelle est la bonne réponse (A, B ou C) ?",
+      "reponse": "B",
+      "difficulte": "facile",
+      "palier": "nI",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "B"
+      ],
+      "contexte": "seau-contenance-qcm",
+      "set_id": "set_fonda_grandeurs-mesures_nI_03",
+      "notion_id": "maths.grandeurs-mesures"
+    },
+    {
+      "item_id": "it05",
+      "numero": 5,
+      "question": "Une pelouse rectangulaire mesure 9 m de long et 6 m de large. Quelle est son aire ?",
+      "reponse": "54 m²",
+      "difficulte": "moyen",
+      "palier": "nI",
+      "profil_correction": "numerique",
+      "reponses_acceptees": [
+        "54 m²",
+        "54",
+        "54 m2"
+      ],
+      "contexte": "terrain-pelouse-aire-rectangle",
+      "set_id": "set_fonda_grandeurs-mesures_nI_03",
+      "notion_id": "maths.grandeurs-mesures",
+      "unite": "m²"
+    },
+    {
+      "item_id": "it06",
+      "numero": 6,
+      "question": "Par la route, la distance entre Lyon et Marseille est d'environ : A) 315 mm   B) 315 m   C) 315 km. Quelle est la bonne réponse (A, B ou C) ?",
+      "reponse": "C",
+      "difficulte": "facile",
+      "palier": "nI",
+      "profil_correction": "exact",
+      "reponses_acceptees": [
+        "C"
+      ],
+      "contexte": "trajet-lyon-marseille-distance-qcm",
+      "set_id": "set_fonda_grandeurs-mesures_nI_03",
+      "notion_id": "maths.grandeurs-mesures"
+    }
+  ]
+}
