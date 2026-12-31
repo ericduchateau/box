@@ -108,6 +108,9 @@ const LISTE_FERMEE = new Set([
   'fonda/scripts/generer-lot-fonda.js', 'fonda/scripts/generer-lot-fonda.test.js',
   'fonda/scripts/adaptateurs-integration.test.js',
   'n8n/fonda-generation-ia/construire-workflow.js', 'n8n/fonda-generation-ia/workflow.test.js', 'n8n/fonda-generation-ia/portier.test.js',
+  // Orchestrateur (décision d'Éric, 2026-12-31) : délai du diagnostic porté de 2 à 5 min (diagnostic
+  // d'un lot à ~1 min 55) ; hors parcours de relecture.
+  'fonda/scripts/orchestrer-lots.js',
 ]);
 // orchestrer-lots.test.js (décision d'Éric, P1) : SEULE substitution autorisée = la ligne d'empreinte
 // de signer-cloture.js du tripwire + le commentaire qui l'explique ; comparaison OCTET POUR OCTET.
