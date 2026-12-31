@@ -337,7 +337,7 @@ const App = {
       const c = this.couleurMatiere(s.matiere);
       const prog = this.getProgress(s.id);
       const pct = prog ? Math.round((1 - prog.remaining.length / s.nb_cartes) * 100) : 0;
-      return `<div class="set-card" onclick="App.loadAndReview('${s.id}')" style="border-left-color:${c.border}">
+      return `<div class="set-card" onclick="App.loadAndReview('${s.id}')" style="border-left-color:${c.border};--mat:${c.border}">
         <div class="set-card__header">
           <div class="set-card__notion">${this.esc(s.notion)}</div>
           <div class="set-card__count">${s.nb_cartes} cartes</div>
@@ -447,7 +447,14 @@ const App = {
     }
     const cardEl = document.querySelector('.nlm-card');
     this.isFlipped = false;
-    cardEl.classList.remove('flipped', 'nlm-card--flash-ok', 'nlm-card--flash-ko');
+    // Retour face question sans rotation visible (sinon la nouvelle réponse
+    // apparaîtrait pendant le demi-tour), puis la fiche remonte de la pile.
+    const inner = cardEl.querySelector && cardEl.querySelector('.nlm-card__inner');
+    if (inner && inner.style) inner.style.transition = 'none';
+    cardEl.classList.remove('flipped', 'nlm-card--flash-ok', 'nlm-card--flash-ko', 'nlm-card--arrive');
+    if (inner && inner.style) { void inner.offsetWidth; inner.style.transition = ''; }
+    if (cardEl.dataset) cardEl.dataset.pile = String(Math.min(this.remaining.length - 1, 2));
+    if (this.completed + this.wrongCount > 0) { void cardEl.offsetWidth; cardEl.classList.add('nlm-card--arrive'); }
     document.getElementById('questionLink').style.display = 'block';
     document.getElementById('questionForm').style.display = 'none';
     if (this.completed >= 2) {
@@ -464,11 +471,7 @@ const App = {
   answer(knew) {
     if (!this.isFlipped) { this.flipCard(); return; }
     const cardEl = document.querySelector('.nlm-card');
-    if (cardEl) {
-      cardEl.classList.remove('nlm-card--flash-ok', 'nlm-card--flash-ko');
-      void cardEl.offsetWidth;
-      cardEl.classList.add(knew ? 'nlm-card--flash-ok' : 'nlm-card--flash-ko');
-    }
+    if (cardEl) this.lancerFiche(cardEl, knew);
     const card = this.remaining.shift();
     if (knew) { this.completed++; this.rightCount++; }
     else {
@@ -480,6 +483,33 @@ const App = {
     try { this.saveProgress(); } catch (e) {}
     this.updateProgress();
     this.showCard();
+  },
+
+  // Refonte BOX 31/12/2026 : une copie visuelle de la fiche s'envole
+  // (droite = je savais, gauche = je ne savais pas). Purement décoratif : la
+  // logique de révision continue sans attendre la fin de l'animation.
+  lancerFiche(cardEl, knew) {
+    try {
+      if (!cardEl.cloneNode || !cardEl.getBoundingClientRect || !document.body || !document.body.appendChild) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const r = cardEl.getBoundingClientRect();
+      const ghost = cardEl.cloneNode(true);
+      ghost.removeAttribute('onclick');
+      ghost.removeAttribute('id');
+      ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.classList.remove('nlm-card--arrive');
+      ghost.classList.add('nlm-card--ghost');
+      Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: '0', zIndex: '50', pointerEvents: 'none' });
+      document.body.appendChild(ghost);
+      const sens = knew ? 1 : -1;
+      const anim = ghost.animate([
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${sens * 48}vw, ${knew ? -40 : 60}px) rotate(${sens * 14}deg)`, opacity: 0 }
+      ], { duration: 440, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' });
+      anim.onfinish = () => ghost.remove();
+      setTimeout(() => ghost.remove(), 900);
+    } catch (e) {}
   },
 
   skipCard() {
@@ -497,6 +527,12 @@ const App = {
 
     const fill = document.getElementById('progressFill');
     if (fill) fill.style.width = deckPct + '%';
+    // Barre découpée en une case par carte (jusqu'à 40 cartes), refonte BOX 31/12/2026.
+    const barre = fill && fill.parentElement;
+    if (barre && barre.style && barre.classList) {
+      barre.style.setProperty('--n', this.totalCards || 1);
+      barre.classList.toggle('progress-bar--cases', this.totalCards > 0 && this.totalCards <= 40);
+    }
 
     const count = document.getElementById('progressCount');
     if (count) count.textContent = this.completed + ' / ' + this.totalCards;
