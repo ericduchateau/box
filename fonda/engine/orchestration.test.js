@@ -4,7 +4,8 @@
 // « tests d'abord »). Zéro dépendance : test runner natif Node. Fixtures synthétiques et anonymes.
 //
 // Contrat testé :
-//   orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui }) -> {
+//   orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui, publics? }) -> {
+//   (publics : publics.json, transmis au module 5 pour le choix du lot par bande — phase 2, 2026-12-31)
 //     calendar,      // calendar.json complété (semaines ajoutées en fin)
 //     coverage,      // { version: 1, last_updated, notions: [ { notion_id, a_des_fiches, n_fiches,
 //                    //   derniere_passation, couleur, statut, n_reponses_cumulees } ] }
@@ -595,6 +596,26 @@ describe('orchestration — données réelles du dépôt', () => {
     }
     const r = orchestrer({ evenements: [], calendrier: tronque, referentiel, catalogue, etat: null, aujourdhui: '2026-12-06' });
     assert.ok(r.calendar.semaines.at(-1).entrees.length > 0);
+  });
+
+  test('P4 simulée (c3, c4-milieu, c4-fin) avec publics.json : calendrier valide, lots 6e à c3 seulement (phase 2)', () => {
+    const publics = donnee('publics.json');
+    const b = { genere: false, bilan: '', justification: '' };
+    const c = JSON.parse(JSON.stringify(calendrier));
+    c.periodes.find((p) => p.id === 'P4').bandes = { c3: b, 'c4-fin': b, 'c4-milieu': b };
+    const reserve = (s) => Object.prototype.hasOwnProperty.call(publics.reserves, s);
+    for (const aujourdhui of ['2027-03-10', '2027-03-17', '2027-03-24']) {
+      const r = orchestrer({ evenements: [], calendrier: c, referentiel, catalogue, etat: null, aujourdhui, publics });
+      assert.deepEqual(validerCalendrier(r.calendar, { referentiel, catalogue, publics }), { valide: true }, aujourdhui);
+      const s = r.calendar.semaines.at(-1);
+      assert.equal(s.periode_id, 'P4', aujourdhui);
+      assert.deepEqual([...new Set(s.entrees.map((e) => e.bande))].sort(), ['c3', 'c4-fin', 'c4-milieu'], aujourdhui);
+      for (const e of s.entrees) if (e.bande !== 'c3') assert.ok(!reserve(e.set_id), `${aujourdhui} ${e.bande} ${e.set_id}`);
+      // Même notion et même palier pour toutes les bandes (modèle interniveau, §1).
+      const parBande = (bande) => s.entrees.filter((e) => e.bande === bande).map((e) => `${e.notion_id}|${e.palier}`).sort();
+      assert.deepEqual(parBande('c4-milieu'), parBande('c3'), aujourdhui);
+      assert.deepEqual(parBande('c4-fin'), parBande('c3'), aujourdhui);
+    }
   });
 
   test('coverage : les 12 notions ; les 3 non exploitables en hors_format, jamais « trou »', () => {
