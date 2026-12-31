@@ -78,7 +78,23 @@
       "libelle": "Hiver → printemps",
       "du": "2027-03-08",
       "au": "2027-04-16",
-      "bandes": {}
+      "bandes": {
+        "c3": {
+          "genere": false,
+          "bilan": "",
+          "justification": "Activée le 2026-12-31 (décision Éric), après la phase 2 du Moteur A (lot choisi par bande selon publics.json) : mêmes notions et même ordre que c4-milieu ; lots réservés à la 6e quand il y en a, lots exclus pour c3 jamais servis."
+        },
+        "c4-fin": {
+          "genere": false,
+          "bilan": "",
+          "justification": "Activée le 2026-12-31 (décision Éric), après la phase 2 du Moteur A (lot choisi par bande selon publics.json) : modèle interniveau, mêmes lots que c4-milieu (SPEC Moteur A §1) ; lots réservés à la 6e jamais servis."
+        },
+        "c4-milieu": {
+          "genere": false,
+          "bilan": "",
+          "justification": "Activée le 2026-12-31 (décision Éric), après la phase 2 du Moteur A (lot choisi par bande selon publics.json) : poursuite du roulement P3 (1 français + 1 maths par semaine, paliers promus sur la maîtrise mesurée)."
+        }
+      }
     },
     {
       "id": "P5",
