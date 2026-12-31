@@ -77,13 +77,20 @@
 
 ## 5 bis. Module 5 — composition du menu de la semaine cible
 
-- **Signature** : `composer({ frequences, promotions, couleurs, referentiel, calendrier, catalogue }) → { periode_id, semaine_cible, menu, candidats_trou, ignores }` ; exports `composer`, `INTERVALLE_ACQUISE = 8` (plafond de l'échelle du §3 ter), `PERIODES_PLANCHER = 2`. `periode_id` = celui des sorties des modules 2, 3 et 4 (les trois doivent être égaux).
-- **Pas de mémoire propre** : le **calendrier** est la mémoire du service passé. Seules les entrées `publie` comptent comme servies (une entrée `planifie` n'a jamais été jouée). Une notion servie dans une bande l'est pour toutes : la même notion, au même palier et avec le même `set_id`, est servie à toutes les bandes actives (modèle interniveau, §1).
+- **Signature** : `composer({ frequences, promotions, couleurs, referentiel, calendrier, catalogue, publics? }) → { periode_id, semaine_cible, menu, candidats_trou, ignores }` ; exports `composer`, `INTERVALLE_ACQUISE = 8` (plafond de l'échelle du §3 ter), `PERIODES_PLANCHER = 2`. `periode_id` = celui des sorties des modules 2, 3 et 4 (les trois doivent être égaux).
+- **Pas de mémoire propre** : le **calendrier** est la mémoire du service passé. Seules les entrées `publie` comptent comme servies (une entrée `planifie` n'a jamais été jouée). Une notion servie dans une bande l'est pour toutes : la même notion, au même palier, est servie à toutes les bandes actives (modèle interniveau, §1). Le `set_id` peut différer selon la bande (choix du lot par bande, ci-dessous).
 - **Semaine cible** : le lundi qui suit la **dernière semaine** de `calendrier.semaines` ; s'il tombe hors de toute période (vacances), le lundi de début de la période suivante ; un calendrier sans semaine donne le début de la première période ; au-delà de la dernière période, `semaine_cible` vaut `null` (menu et trous vides). Forme : `{ du, au, iso_week, periode_id }`, avec `au = du + 4`. **Aucune horloge** : la cible dérive du calendrier seul, et les dates sont calculées en arithmétique entière. Rattraper un cron manqué relève de l'orchestration (module 7).
 - **Semaines de classe** : tout écart se compte en **lundis compris dans une période** `[du, au]` ; les semaines de vacances ne comptent pas.
 - **Palier courant** (jalons du §4 bis) : le premier palier de la notion, dans l'ordre nI puis nF et à partir de `palier_amorce`, dont le jalon est faux. Si tous les jalons sont vrais, la notion est **acquise** : son palier courant est le dernier (nF), son intervalle est forcé à `INTERVALLE_ACQUISE`, et elle ne prend une place qu'**à défaut** de notion non acquise programmable dans sa matière (libération de budget, PRD §8).
 - **Dû** : une notion jamais servie au palier courant est due. Sinon, elle est due si le nombre de semaines de classe dans ]dernière servie, cible] est **≥ `intervalle_semaines`** (§3 ter) du palier courant.
 - **Programmable** : due **et** au moins un lot du catalogue pour (notion, palier courant). Une notion due **sans lot** va dans `candidats_trou` (`{ notion_id, matiere, palier }`, matière d'entrée du module 6) et n'est pas programmée. **Choix du lot** : on reprend le `set_id` de la dernière semaine servie s'il est encore au catalogue, pour garder les cartes communes du Δ (§3) ; sinon on prend le plus grand `set_id` par unités de code. Si la dernière semaine servie porte **plusieurs lots** de la même (notion, palier), par exemple selon la bande (calendrier antérieur au modèle interniveau), on prend le plus grand d'entre eux encore au catalogue, par unités de code.
+- **Choix du lot par bande** (amendement du 2026-12-31, décision d'Éric, phase 2 « lots 6e ») : quand `publics` (`fonda/data/publics.json`, schéma `publics-fonda/v1`) est fourni, le lot de chaque entrée retenue est choisi **pour chaque bande** :
+  1. les lots refusés à la bande sont écartés (`refusPourBande` : lot réservé à d'autres bandes, ou exclu pour cette bande) ;
+  2. s'il reste des lots **réservés** à la bande, seuls ceux-là sont gardés (les lots générés pour la 6e passent avant les lots communs) ;
+  3. parmi les lots gardés, on reprend celui (le plus grand) de la dernière semaine servie, sinon on prend le plus grand par unités de code ;
+  4. aucun lot admissible : la bande n'a **pas d'entrée** dans cette matière cette semaine, et une ligne `{ bande, notion_id, palier }` va dans `ignores.sans_lot_bande`. La notion reste retenue pour les autres bandes ; ce n'est pas un trou (module 6).
+
+  La **sélection** de la notion et du palier ne change pas : elle reste interniveau. Sans `publics`, la règle antérieure s'applique (même lot pour toutes les bandes) ; la coquille `moteur-a.js` exige `publics.json` et le valide en amont (fail-closed), et le filet `validerCalendrier` reste en place après la passe. Forme contrôlée (`TypeError`) : `reserves` et `exclus` objets de listes de chaînes.
 - **Plancher de couverture (§5)** :
   - l'**échéance** est la k-ième semaine de classe après la dernière servie, avec k = l'intervalle ; une notion jamais servie est différée depuis le début du calendrier ;
   - une semaine est **différée** si elle tombe à l'échéance ou après, et si elle a au moins une entrée publiée ;
@@ -97,12 +104,13 @@
   5. retard, compté en semaines de classe au-delà de l'intervalle ; une notion jamais servie est la plus en retard ;
   6. `notion_id`, par unités de code.
 - **Menu** : `[{ bande, entrees }]`, une ligne par bande active (clés de `periodes[cible].bandes`, triées par unités de code).
-  - Chaque bande reçoit la même liste d'entrées : au plus 1 en maths et 1 en français (budget du PRD §3.3), triées par matière.
+  - Chaque bande reçoit les mêmes notions : au plus 1 en maths et 1 en français (budget du PRD §3.3), triées par matière ; seul le `set_id` peut différer (choix du lot par bande), et une bande sans lot admissible n'a pas d'entrée dans la matière.
   - Forme d'une entrée : `{ notion_id, matiere, palier, difficulte: { valeur, source }, set_id }`. `difficulte` reprend la couleur du palier courant (§3 bis) ; le statut `publie` est ajouté par le module 7.
   - Si la période cible n'a aucune bande active, le menu est vide.
 - **`ignores`** :
   - `calendrier_hors_referentiel` et `catalogue_hors_referentiel` comptent les éléments bien formés hors référentiel ;
-  - `non_retenus` donne une ligne `{ notion_id, palier, motif }` par notion non retenue, triée par `notion_id`. Motifs : `pas_due`, `sans_fiche`, `priorite_perdue` ou `aucune_bande`.
+  - `non_retenus` donne une ligne `{ notion_id, palier, motif }` par notion non retenue, triée par `notion_id`. Motifs : `pas_due`, `sans_fiche`, `priorite_perdue` ou `aucune_bande` ;
+  - `sans_lot_bande` donne une ligne `{ bande, notion_id, palier }` par bande privée d'une entrée retenue faute de lot admissible, triée par bande puis `notion_id` (toujours vide sans `publics`).
 - **Entrées de confiance, fail-fast** (`TypeError`), comme au §3 ter ; seuls les champs lus sont contrôlés.
   - **Référentiel** : `id`, `paliers`, `matiere` ∈ {`français`, `maths`}, `palier_amorce` présent dans `paliers`, `priorite_initiale` absente ou ∈ {rouge, ambre, vert}.
   - **Sorties des modules 2, 3 et 4** : exactement un élément par (notion, palier) du référentiel, avec un intervalle sur l'échelle, un jalon booléen strict et une couleur et une source dans leur domaine ; `gris` avec la source `stats_cartes` est refusé, comme aux modules 3 et 4.
@@ -153,7 +161,7 @@
 
 ## 5 quater. Module 7 — orchestration et écriture des sorties
 
-- **Forme (figée)** : un **cœur pur** `orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui }) → { calendar, coverage, dashboard, etat_suivant }` (`fonda/engine/orchestration.js`, exports `orchestrer`, `VERSION_ETAT = 1`) et une **coquille d'E/S mince** (`fonda/scripts/moteur-a.js`), seulement smoke-testée. Seule la coquille lit l'horloge (date civile de Paris) ; le cœur la reçoit en `aujourdhui`.
+- **Forme (figée)** : un **cœur pur** `orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui, publics? })` (`publics` transmis au module 5, amendement du 2026-12-31) → `{ calendar, coverage, dashboard, etat_suivant }` (`fonda/engine/orchestration.js`, exports `orchestrer`, `VERSION_ETAT = 1`) et une **coquille d'E/S mince** (`fonda/scripts/moteur-a.js`), seulement smoke-testée. Seule la coquille lit l'horloge (date civile de Paris) ; le cœur la reçoit en `aujourdhui`.
 - **Chaîne**, dans l'ordre des dépendances : `agreger → colorer → (frequencer, promouvoir) → composer → detecterTrous` (le module 6 consomme les `candidats_trou` du module 5). Les trois mémoires sont threadées d'une passe à la suivante.
 - **Cadence : l'état et le calendrier avancent séparément** (point a, révisé après la relecture Codex du 2026-12-05).
   - *État* : la mesure (modules 1 à 4, et module 6 pour son historique) rejoue **chaque dimanche strictement compris** entre l'horloge de l'état et `aujourdhui`, comme l'auraient fait les crons hebdomadaires. Au **premier passage** (état absent), elle part de la veille de la première période : l'état est reconstitué depuis la rentrée. Une **passe finale** à `aujourdhui` suit ; `coverage`, `dashboard` et l'état viennent d'elle. Le calendrier n'intervient pas dans ce décompte : un calendrier rempli à l'avance ne fait sauter aucune passe.

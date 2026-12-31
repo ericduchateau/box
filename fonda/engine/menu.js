@@ -4,8 +4,13 @@
 // catalogue-fonda.json validés en amont) : fail-fast, TypeError sur toute forme inattendue.
 // Zéro dépendance, aucune horloge : les dates sont calculées en arithmétique entière.
 // Pas de mémoire propre : le calendrier est la mémoire du service passé.
+// Phase 2 « lots 6e » (décision d'Éric, 2026-12-31, SPEC §5 bis) : la notion et le palier restent
+// communs à toutes les bandes ; le LOT est choisi par bande selon publics.json (facultatif ici :
+// absent -> règle antérieure ; la coquille moteur-a.js l'exige et le valide en amont).
 
 'use strict';
+
+const { refusPourBande } = require('./publics.js');
 
 const INTERVALLE_ACQUISE = 8;
 const PERIODES_PLANCHER = 2;
@@ -150,6 +155,29 @@ function lireCalendrier(calendrier, notions) {
   return { periodes, semaines, horsReferentiel };
 }
 
+// publics.json (validé en amont par la coquille) : seule la forme lue est contrôlée.
+function lirePublics(publics) {
+  if (publics === undefined) return null;
+  const dict = (x) => objet(x) && !Array.isArray(x);
+  if (!dict(publics) || !dict(publics.reserves) || !dict(publics.exclus)) throw new TypeError('publics : reserves et exclus (objets) attendus');
+  for (const [k, v] of [...Object.entries(publics.reserves), ...Object.entries(publics.exclus)]) {
+    if (!Array.isArray(v) || !v.every(chaine)) throw new TypeError(`publics : liste de chaînes attendue pour ${k}`);
+  }
+  return publics;
+}
+
+// Lot d'une entrée retenue pour une bande : lots refusés à la bande écartés, lots réservés à la
+// bande préférés, puis reprise d'un lot de la dernière semaine servie s'il reste dans ce choix,
+// sinon le plus grand par unités de code ; null si aucun lot n'est admissible.
+function lotPourBande(x, bande, publics) {
+  if (publics === null) return x.set_id;
+  const admissibles = [...x.lots].filter((s) => refusPourBande(s, bande, publics) === null);
+  const reserves = admissibles.filter((s) => Object.prototype.hasOwnProperty.call(publics.reserves, s) && publics.reserves[s].includes(bande));
+  const choix = reserves.length ? reserves : admissibles;
+  const repris = x.precedents.filter((s) => choix.includes(s));
+  return (repris.length ? repris : choix).sort(cmp).pop() || null;
+}
+
 function lireCatalogue(catalogue, notions) {
   const lots = tableau(objet(catalogue) ? catalogue.lots : undefined, 'catalogue.lots');
   const vus = new Set();
@@ -195,8 +223,9 @@ function kiemeSemaineDeClasse(periodes, a, k) {
   return Infinity;
 }
 
-function composer({ frequences, promotions, couleurs, referentiel, calendrier, catalogue } = {}) {
+function composer({ frequences, promotions, couleurs, referentiel, calendrier, catalogue, publics: publicsBruts } = {}) {
   const notions = lireReferentiel(referentiel);
+  const publics = lirePublics(publicsBruts);
   const intervalles = lireAmont(frequences, 'frequences', 'frequences', notions, (x) => {
     if (!ECHELLE.has(x.intervalle_semaines)) throw new TypeError(`frequences : intervalle invalide pour ${x.notion_id}`);
     return x.intervalle_semaines;
@@ -217,7 +246,7 @@ function composer({ frequences, promotions, couleurs, referentiel, calendrier, c
   const { index: lots, horsReferentiel: catHors } = lireCatalogue(catalogue, notions);
 
   const cible = semaineCible(periodes, semaines);
-  const ignores = { calendrier_hors_referentiel: calHors, catalogue_hors_referentiel: catHors, non_retenus: [] };
+  const ignores = { calendrier_hors_referentiel: calHors, catalogue_hors_referentiel: catHors, non_retenus: [], sans_lot_bande: [] };
   if (!cible) return { periode_id: periodeId, semaine_cible: null, menu: [], candidats_trou: [], ignores };
 
   const candidats = new Map(MATIERES.map((m) => [m, []]));
@@ -246,6 +275,7 @@ function composer({ frequences, promotions, couleurs, referentiel, calendrier, c
     // Clé de priorité, décroissante : plancher, non acquise, couleur, diagnostic, retard ; puis notion_id.
     candidats.get(n.matiere).push({
       notion_id: notionId, matiere: n.matiere, palier, difficulte: { valeur: c.valeur, source: c.source }, set_id: setId,
+      lots: setIds, precedents,
       cle: [!acquise && differees.size >= PERIODES_PLANCHER ? 1 : 0, acquise ? 0 : 1, COULEURS.get(c.valeur), n.diagnostic, ecart - intervalle],
     });
   }
@@ -262,11 +292,20 @@ function composer({ frequences, promotions, couleurs, referentiel, calendrier, c
     });
   }
   ignores.non_retenus.sort((a, b) => cmp(a.notion_id, b.notion_id));
-  const entrees = retenues.map(({ cle, ...x }) => x);
+  const menu = cible.periode.bandes.map((bande) => {
+    const liste = [];
+    for (const { cle, lots: _l, precedents: _p, ...x } of retenues) {
+      const setId = lotPourBande({ ...x, lots: _l, precedents: _p }, bande, publics);
+      if (setId === null) ignores.sans_lot_bande.push({ bande, notion_id: x.notion_id, palier: x.palier });
+      else liste.push({ ...x, difficulte: { ...x.difficulte }, set_id: setId });
+    }
+    return { bande, entrees: liste };
+  });
+  ignores.sans_lot_bande.sort((a, b) => cmp(a.bande, b.bande) || cmp(a.notion_id, b.notion_id));
   return {
     periode_id: periodeId,
     semaine_cible: { du: texte(cible.du), au: texte(cible.du + 4), iso_week: semaineIso(cible.du), periode_id: cible.periode.id },
-    menu: cible.periode.bandes.map((bande) => ({ bande, entrees: entrees.map((x) => ({ ...x, difficulte: { ...x.difficulte } })) })),
+    menu,
     candidats_trou: candidatsTrou,
     ignores,
   };
