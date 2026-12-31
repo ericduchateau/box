@@ -1441,8 +1441,9 @@ describe('?fonda=1 — accueil « Notions de la semaine » (porte : sélecteur d
     assert.ok(liens.some((h) => /page=calendrier&bande=c4-milieu$/.test(h)), 'lien vers le calendrier de la bande');
     assert.ok(liens.some((h) => /choix=niveau$/.test(h)), 'changer de niveau');
     const prof = tousParClasse(root, 'fonda-cal-prof');
-    assert.equal(prof.length, 1, 'accès enseignant mis en avant');
-    assert.equal(prof[0].textContent, 'Défis de la semaine (5e) — liens à partager →');
+    assert.equal(prof.length, 1, 'accès enseignant présent');
+    assert.equal(prof[0].textContent, 'Espace profs — liens des défis (5e) →');
+    assert.equal(root.children[root.children.length - 1], prof[0], 'accès enseignant en dernier, après les liens élèves');
     assert.match(prof[0].href, new RegExp(`page=niveau&niveau=5e&semaine=${REF.S45.iso}$`), 'la semaine affichée est transmise');
   });
 

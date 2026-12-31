@@ -1316,11 +1316,6 @@
       vue.cases.forEach((c) => tuiles.appendChild(construireTuile(c)));
       root.appendChild(tuiles);
     }
-    // Accès enseignant direct : liens du niveau pour la semaine AFFICHÉE (week-end, reprise
-    // après les vacances), transmise explicitement à la page niveau.
-    const prof = el('a', 'fonda-cal-prof', `Défis de la semaine (${niveau}) — liens à partager →`);
-    prof.href = hrefFonda({ page: 'niveau', niveau, semaine: vue.semaine ? String(vue.semaine.isoWeek) : null });
-    root.appendChild(prof);
     const liens = el('div', 'fonda-cal-liens');
     liens.append(
       lienRetour('Voir le calendrier', { page: 'calendrier', bande }),
@@ -1328,6 +1323,12 @@
       construireLienIndex(),
     );
     root.appendChild(liens);
+    // Accès enseignant : liens du niveau pour la semaine AFFICHÉE (week-end, reprise
+    // après les vacances), transmise explicitement à la page niveau. Placé en DERNIER et
+    // discret (audit design 31/12/2026) : la page s'adresse d'abord aux élèves.
+    const prof = el('a', 'fonda-cal-prof', `Espace profs — liens des défis (${niveau}) →`);
+    prof.href = hrefFonda({ page: 'niveau', niveau, semaine: vue.semaine ? String(vue.semaine.isoWeek) : null });
+    root.appendChild(prof);
   }
 
   // --- Entrée Devoirs faits (?fonda=1&page=df) ----------------------------------------

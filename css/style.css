@@ -16,8 +16,8 @@
   --bg: #eaedf2;
   --card: #ffffff;
   --text: #1a1a2e;
-  --text-secondary: #64748b;
-  --text-muted: #94a3b8;
+  --text-secondary: #475569;
+  --text-muted: #5b6b7f; /* ≥ 4,5:1 sur blanc et sur --bg (audit design 31/12/2026) */
   --border: #e2e8f0;
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
   --shadow: 0 2px 8px rgba(0,0,0,0.07);
@@ -625,6 +625,9 @@ a:hover { text-decoration: underline; }
   .method__grid { grid-template-columns: 1fr; gap: 12px; }
   .filters { gap: 8px; }
   .filter-group-label { min-width: 60px; }
+  /* Cibles tactiles ≥ 44 px (audit design 31/12/2026). */
+  .filter-pill, .filter-reset { min-height: 44px; }
+  .fonda-switch { min-height: 44px; }
   .sets-grid { grid-template-columns: 1fr; gap: 10px; }
   .mobile-bar { display: flex; }
   .nlm-toolbar { display: none; }
@@ -986,13 +989,14 @@ a.fonda-cal-tuile .fonda-cal-tuile__etat { color: var(--fonda-green); }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-/* Accès enseignant bien visible sur l'accueil « Notions de la semaine ». */
+/* Accès enseignant discret, en bas de l'accueil « Notions de la semaine » : la page
+   s'adresse d'abord aux élèves (audit design 31/12/2026). */
 .fonda-cal-prof {
-  display: block; margin: 0 0 14px; padding: 13px 16px; border-radius: 11px;
-  background: var(--fonda-amber); color: var(--fonda-navy); font-weight: 800;
-  font-size: 15px; text-decoration: none;
+  display: inline-block; margin: 18px 0 0; padding: 12px 0; min-height: 44px;
+  color: var(--fonda-mut); font-weight: 600; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 3px;
 }
-.fonda-cal-prof:hover { filter: brightness(1.06); }
+.fonda-cal-prof:hover { color: var(--fonda-ink); }
 
 /* --- Entrée Devoirs faits (?fonda=1&page=df) : deux grands lots (Maths / Français),
    « Élève ou binôme suivant » en bouton secondaire (contour), badge de niveau --- */

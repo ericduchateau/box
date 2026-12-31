@@ -67,7 +67,10 @@ const App = {
     retour.textContent = '← Retour à BOX';
     racine.appendChild(attente);
     racine.appendChild(retour);
-    document.body.appendChild(racine);
+    // Avant le pied de page : ordre du DOM = ordre visuel (lecteurs d'écran, tabulation).
+    const pied = document.querySelector ? document.querySelector('body > .footer') : null;
+    if (pied && document.body.insertBefore) document.body.insertBefore(racine, pied);
+    else document.body.appendChild(racine);
 
     let echec = false;
     const indisponible = () => {
@@ -76,7 +79,7 @@ const App = {
       attente.textContent = 'Le mode FONDA est indisponible pour le moment — réessaie plus tard.';
     };
     const s = document.createElement('script');
-    s.src = 'fonda/page/bootstrap.js?v=9';
+    s.src = 'fonda/page/bootstrap.js?v=10';
     s.onerror = indisponible;
     s.onload = indisponible; // sans effet si bootstrap.js a bien pris la main
     setTimeout(indisponible, App.DELAI_BOOTSTRAP_MS);
@@ -162,11 +165,92 @@ const App = {
     }
   },
 
-  buildFilters() {
+  // --- Facettes des filtres (audit design 31/12/2026) ---
+  // Les valeurs saisies par les profs varient (accents, casse, « 3ème » / « 3e »,
+  // niveaux combinés, nom seul ou avec prénom). On les NORMALISE À L'AFFICHAGE
+  // uniquement : les données du catalogue ne sont pas modifiées.
+  _cle(v) {
+    return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  },
+
+  // Couleurs d'une matière, sans tenir compte des accents ni de la casse.
+  couleurMatiere(matiere) {
+    const k = this._cle(matiere);
+    const nom = Object.keys(BOX_CONFIG.MATIERES).find(m => this._cle(m) === k);
+    return BOX_CONFIG.MATIERES[nom] || BOX_CONFIG.MATIERES['Autre'];
+  },
+
+  // « 3ème, 4ème » -> ['3e', '4e'] ; une valeur non reconnue est gardée telle quelle.
+  niveauxDe(niveau) {
+    const liste = String(niveau == null ? '' : niveau).split(',').map(n => {
+      const t = n.trim();
+      const m = this._cle(t).match(/^([3-6])\s*(e|eme|ieme)$/);
+      return m ? m[1] + 'e' : t;
+    }).filter(Boolean);
+    return [...new Set(liste)].sort((a, b) => this._rangNiveau(a) - this._rangNiveau(b));
+  },
+
+  _rangNiveau(n) {
+    const i = BOX_CONFIG.NIVEAUX.indexOf(n);
+    return i < 0 ? BOX_CONFIG.NIVEAUX.length : i;
+  },
+
+  // Regroupe les variantes d'une même valeur et choisit le libellé le plus fréquent.
+  // Matière : même clé sans accents ni casse. Prof : deux noms partageant un mot
+  // d'au moins 4 lettres (nom ou prénom, sans accents ni casse) sont un même prof
+  // (« Liagre » / « Liagre Estelle », « DELVILLE F » / « delville »).
+  _grouper(valeurs, memeGroupe) {
+    const groupes = [];
+    valeurs.forEach(v => {
+      const touches = groupes.filter(g => g.membres.some(m => memeGroupe(m, v)));
+      const g = { membres: [v] };
+      touches.forEach(t => { g.membres.push(...t.membres); groupes.splice(groupes.indexOf(t), 1); });
+      groupes.push(g);
+    });
+    const libelle = new Map();
+    groupes.forEach(g => {
+      const compte = {};
+      g.membres.forEach(m => { compte[m] = (compte[m] || 0) + 1; });
+      // À égalité : « Wattez » plutôt que « wattez », « Mathématiques » plutôt que « Mathematiques ».
+      const majuscule = (v) => (/^[A-ZÀ-Ý]/.test(v) ? 1 : 0);
+      const accents = (v) => v.normalize('NFD').length - v.length;
+      const choix = Object.keys(compte).sort((a, b) => compte[b] - compte[a] || majuscule(b) - majuscule(a)
+        || accents(b) - accents(a) || a.localeCompare(b, 'fr'))[0];
+      g.membres.forEach(m => libelle.set(m, choix));
+    });
+    return libelle;
+  },
+
+  _motsProf(nom) {
+    return this._cle(nom).split(/[^a-z0-9-]+/).filter(m => m.length >= 4);
+  },
+
+  _indexerFacettes() {
     const sets = this.catalogue.sets;
-    const matieres = [...new Set(sets.map(s => s.matiere))].sort();
-    const niveaux = [...new Set(sets.map(s => s.niveau))].sort((a, b) => BOX_CONFIG.NIVEAUX.indexOf(a) - BOX_CONFIG.NIVEAUX.indexOf(b));
-    const profs = [...new Set(sets.map(s => s.prof_nom))].sort();
+    const matieres = this._grouper(sets.map(s => s.matiere), (a, b) => this._cle(a) === this._cle(b));
+    const profs = this._grouper(sets.map(s => s.prof_nom), (a, b) => {
+      const ma = this._motsProf(a);
+      return this._cle(a) === this._cle(b) || this._motsProf(b).some(m => ma.includes(m));
+    });
+    this._facettes = new Map(sets.map(s => [s, {
+      matiere: matieres.get(s.matiere),
+      niveaux: this.niveauxDe(s.niveau),
+      prof: profs.get(s.prof_nom),
+    }]));
+  },
+
+  facettesDe(s) {
+    if (!this._facettes || !this._facettes.has(s)) this._indexerFacettes();
+    return this._facettes.get(s);
+  },
+
+  buildFilters() {
+    this._indexerFacettes();
+    const f = this.catalogue.sets.map(s => this.facettesDe(s));
+    const tri = (a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' });
+    const matieres = [...new Set(f.map(x => x.matiere))].sort(tri);
+    const niveaux = [...new Set(f.flatMap(x => x.niveaux))].sort((a, b) => this._rangNiveau(a) - this._rangNiveau(b) || tri(a, b));
+    const profs = [...new Set(f.map(x => x.prof))].sort(tri);
     this._buildPillGroup('filterMatiereGroup', matieres, 'matiere');
     this._buildPillGroup('filterNiveauGroup', niveaux, 'niveau');
     this._buildPillGroup('filterProfGroup', profs, 'prof');
@@ -184,7 +268,7 @@ const App = {
       btn.textContent = v;
       btn.dataset.value = v;
       if (filterKey === 'matiere') {
-        const c = BOX_CONFIG.MATIERES[v] || BOX_CONFIG.MATIERES['Autre'];
+        const c = this.couleurMatiere(v);
         btn.dataset.bg = c.bg; btn.dataset.color = c.color; btn.dataset.border = c.border;
       }
       btn.onclick = () => this.toggleFilter(filterKey, v, btn);
@@ -225,11 +309,13 @@ const App = {
 
   applyFilters() {
     const { matiere, niveau, prof } = this.activeFilters;
-    this.filteredSets = this.catalogue.sets.filter(s =>
-      (!matiere || s.matiere === matiere) &&
-      (!niveau || s.niveau === niveau) &&
-      (!prof || s.prof_nom === prof)
-    );
+    // Du plus récent au plus ancien (date ISO AAAA-MM-JJ : l'ordre texte suffit).
+    this.filteredSets = this.catalogue.sets.filter(s => {
+      const f = this.facettesDe(s);
+      return (!matiere || f.matiere === matiere) &&
+        (!niveau || f.niveaux.includes(niveau)) &&
+        (!prof || f.prof === prof);
+    }).sort((a, b) => String(b.date_creation || '').localeCompare(String(a.date_creation || '')));
     this._updateFilterCount();
     this.renderGrid();
   },
@@ -247,7 +333,8 @@ const App = {
     const grid = document.getElementById('setsGrid');
     if (!this.filteredSets.length) { grid.innerHTML = '<div class="empty-state"><div class="empty-state__icon">&#128218;</div><p>Aucune fiche disponible.</p></div>'; return; }
     grid.innerHTML = this.filteredSets.map(s => {
-      const c = BOX_CONFIG.MATIERES[s.matiere] || BOX_CONFIG.MATIERES['Autre'];
+      const f = this.facettesDe(s);
+      const c = this.couleurMatiere(s.matiere);
       const prog = this.getProgress(s.id);
       const pct = prog ? Math.round((1 - prog.remaining.length / s.nb_cartes) * 100) : 0;
       return `<div class="set-card" onclick="App.loadAndReview('${s.id}')" style="border-left-color:${c.border}">
@@ -256,9 +343,9 @@ const App = {
           <div class="set-card__count">${s.nb_cartes} cartes</div>
         </div>
         <div class="set-card__meta">
-          <span class="badge-matiere" style="background:${c.bg};color:${c.color}">${this.esc(s.matiere)}</span>
-          <span class="badge-matiere" style="background:var(--card);color:var(--text-secondary)">${this.esc(s.niveau)}</span>
-          <span class="set-card__prof-inline">${this.esc(s.prof_nom)}</span>
+          <span class="badge-matiere" style="background:${c.bg};color:${c.color}">${this.esc(f.matiere)}</span>
+          <span class="badge-matiere" style="background:var(--card);color:var(--text-secondary)">${this.esc(f.niveaux.join(', '))}</span>
+          <span class="set-card__prof-inline">${this.esc(f.prof)}</span>
           <span class="set-card__date">${this.formatDate(s.date_creation)}</span>
         </div>
         ${prog ? `<div class="set-card__progress"><div class="set-card__progress-fill" style="width:${pct}%"></div></div>` : ''}
