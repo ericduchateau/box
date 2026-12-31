@@ -111,6 +111,10 @@ const LISTE_FERMEE = new Set([
   // Orchestrateur (décision d'Éric, 2026-12-31) : délai du diagnostic porté de 2 à 5 min (diagnostic
   // d'un lot à ~1 min 55) ; hors parcours de relecture.
   'fonda/scripts/orchestrer-lots.js',
+  // Alerte lots à générer (décision d'Éric, 2026-12-31) : ticket GitHub tenu par le cron Moteur A ;
+  // hors parcours de relecture.
+  'fonda/engine/alerte-lots.js', 'fonda/engine/alerte-lots.test.js',
+  'fonda/scripts/alerte-lots.js', 'fonda/scripts/alerte-lots.test.js',
 ]);
 // orchestrer-lots.test.js (décision d'Éric, P1) : SEULE substitution autorisée = la ligne d'empreinte
 // de signer-cloture.js du tripwire + le commentaire qui l'explique ; comparaison OCTET POUR OCTET.
