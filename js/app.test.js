@@ -56,7 +56,7 @@ describe('App.initFonda — bootstrap.js qui ne charge jamais / échoue', () => 
     assert.ok(lienRetour(), 'lien retour absent pendant l\'attente');
     assert.equal(lienRetour().href, '/box/index.html');
     assert.equal(scripts.length, 1);
-    assert.equal(scripts[0].src, 'fonda/page/bootstrap.js?v=9');
+    assert.equal(scripts[0].src, 'fonda/page/bootstrap.js?v=12');
   });
 
   test('requête pendante (ni onload ni onerror) : message d\'indisponibilité au délai, lien retour toujours là', () => {
@@ -174,5 +174,83 @@ describe('switch BOX -> FONDA (goFonda) : atterrit sur l\'accueil « Notions de 
     global.localStorage = { getItem() { throw new Error('indisponible'); } };
     chargerApp().goFonda();
     assert.equal(window.location.href, '/box/index.html?fonda=1');
+  });
+});
+
+// --- Filtres de l'accueil BOX : valeurs normalisées à l'affichage (audit design 31/12/2026)
+
+describe('accueil BOX : facettes normalisées, tri, couleurs', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  let App;
+  beforeEach(() => {
+    const src = fs.readFileSync(path.join(__dirname, 'config.js'), 'utf8');
+    global.BOX_CONFIG = new Function(`${src}\nreturn BOX_CONFIG;`)();
+    App = chargerApp();
+  });
+  afterEach(() => { delete global.BOX_CONFIG; });
+
+  const set = (id, matiere, niveau, prof_nom, date_creation) => ({ id, matiere, niveau, prof_nom, date_creation });
+
+  test('niveaux : « 3ème » -> 3e, combinaisons éclatées et triées, valeur inconnue gardée', () => {
+    assert.deepEqual(App.niveauxDe('3ème'), ['3e']);
+    assert.deepEqual(App.niveauxDe('4ème, 3ème'), ['4e', '3e']);
+    assert.deepEqual(App.niveauxDe('3e, 5e, 4e'), ['5e', '4e', '3e']);
+    assert.deepEqual(App.niveauxDe('Fondamentaux — Initial (accessible)'), ['Fondamentaux — Initial (accessible)']);
+    assert.deepEqual(App.niveauxDe(''), []);
+  });
+
+  test('matières et profs : variantes regroupées sous le libellé le plus fréquent', () => {
+    App.catalogue = { sets: [
+      set('a', 'Mathématiques', '3ème', 'Liagre Estelle', '2026-01-01'),
+      set('b', 'Mathématiques', '3e', 'Liagre Estelle', '2026-01-02'),
+      set('c', 'Mathematiques', '5e, 4e', 'Liagre', '2026-01-03'),
+      set('d', 'Français', '6ème', 'DELVILLE F', '2026-01-04'),
+      set('e', 'Français', '6ème', 'delville', '2026-01-05'),
+      set('f', 'Français', '6ème', 'DELVILLE F', '2026-01-06'),
+      set('g', 'Anglais', '4e', 'Moiroux', '2026-01-07'),
+      set('h', 'Anglais', '4e', 'Juliana DUPONTEL', '2026-01-08'),
+      set('i', 'Anglais', '4e', 'DUPONTEL Juliana', '2026-01-09'),
+      set('j', 'Anglais', '4e', 'DUPONTEL Juliana', '2026-01-10'),
+    ] };
+    const f = (i) => App.facettesDe(App.catalogue.sets[i]);
+    assert.equal(f(2).matiere, 'Mathématiques');
+    assert.equal(f(2).prof, 'Liagre Estelle');
+    assert.equal(f(4).prof, 'DELVILLE F');
+    assert.equal(f(6).prof, 'Moiroux', 'un prof sans mot commun reste à part');
+    assert.equal(f(7).prof, 'DUPONTEL Juliana');
+  });
+
+  test('applyFilters : filtre sur la valeur normalisée, du plus récent au plus ancien', () => {
+    App.catalogue = { sets: [
+      set('ancien', 'Mathématiques', '3ème', 'Wattez', '2026-03-22'),
+      set('recent', 'Mathematiques', '4ème, 3ème', 'wattez', '2026-12-04'),
+      set('milieu', 'Français', '5e', 'Leblanc', '2026-06-10'),
+    ] };
+    App.activeFilters = { matiere: null, niveau: null, prof: null };
+    App._updateFilterCount = () => {};
+    App.renderGrid = () => {};
+    App.applyFilters();
+    assert.deepEqual(App.filteredSets.map((s) => s.id), ['recent', 'milieu', 'ancien']);
+    App.activeFilters = { matiere: 'Mathématiques', niveau: '3e', prof: 'Wattez' };
+    App.applyFilters();
+    assert.deepEqual(App.filteredSets.map((s) => s.id), ['recent', 'ancien']);
+  });
+
+  test('couleur de matière trouvée sans tenir compte des accents', () => {
+    assert.equal(App.couleurMatiere('Mathématiques'), BOX_CONFIG.MATIERES.Mathematiques);
+    assert.equal(App.couleurMatiere('CDM 2026'), BOX_CONFIG.MATIERES.Autre);
+  });
+});
+
+describe('mode FONDA : #fondaRoot inséré AVANT le pied de page', () => {
+  test('pied de page présent : ordre du DOM = ordre visuel', () => {
+    const pied = element('footer');
+    body.appendChild(pied);
+    document.querySelector = (sel) => (sel === 'body > .footer' ? pied : null);
+    body.insertBefore = (n, ref) => { body.children.splice(body.children.indexOf(ref), 0, n); return n; };
+    chargerApp().initFonda();
+    assert.equal(body.children.indexOf(racine()), 0);
+    assert.equal(body.children.indexOf(pied), 1);
   });
 });

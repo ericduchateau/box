@@ -6,7 +6,7 @@
   <title>BOX - Fiches de r&eacute;vision | Coll&egrave;ge Albert Roussel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=25">
+  <link rel="stylesheet" href="css/style.css?v=30">
 </head>
 <body>
 
@@ -29,7 +29,7 @@
         <div class="hero__text">
           <h1 class="hero__title">R&eacute;vise malin,<br>retiens mieux.</h1>
           <p class="hero__subtitle">Les fiches de r&eacute;vision du coll&egrave;ge, cr&eacute;&eacute;es par tes profs.</p>
-          <a href="#filtersSection" class="hero__cta" onclick="document.getElementById('filtersSection').scrollIntoView({behavior:'smooth'}); return false;">Voir les fiches &#8594;</a>
+          <a href="#filtersSection" class="hero__cta" onclick="document.getElementById('filtersSection').scrollIntoView({behavior:'smooth'}); return false;">Voir les fiches</a>
         </div>
       </div>
     </section>
@@ -39,17 +39,17 @@
       <h2 class="section-title">Pourquoi &ccedil;a marche ?</h2>
       <div class="method__grid">
         <div class="method__card">
-          <div class="method__icon">&#129504;</div>
+          <div class="method__icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 12a10 10 0 0 0-17.5-3.5L5 11"/><path d="M5 5v6h6"/><path d="M7 20a10 10 0 0 0 17.5 3.5L27 21"/><path d="M27 27v-6h-6"/></svg></div>
           <h3 class="method__title">R&eacute;p&eacute;tition espac&eacute;e</h3>
           <p class="method__desc">Les cartes que tu ne connais pas reviennent automatiquement. Ton cerveau les revoit jusqu'&agrave; ce qu'elles soient acquises.</p>
         </div>
         <div class="method__card">
-          <div class="method__icon">&#9889;</div>
+          <div class="method__icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="24" height="18" rx="2"/><path d="M13 12.5a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7"/><path d="M16 20.5v.01"/></svg></div>
           <h3 class="method__title">Rappel actif</h3>
           <p class="method__desc">Chercher la r&eacute;ponse avant de la voir renforce ta m&eacute;moire bien plus que relire un cours.</p>
         </div>
         <div class="method__card">
-          <div class="method__icon">&#127919;</div>
+          <div class="method__icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5l6 6L12 26H6v-6z"/><path d="M18 8l6 6"/></svg></div>
           <h3 class="method__title">Fait par tes profs</h3>
           <p class="method__desc">Chaque fiche est con&ccedil;ue &agrave; partir de ton cours. Tu r&eacute;vises exactement ce qui sera &eacute;valu&eacute;.</p>
         </div>
@@ -161,16 +161,16 @@
             <div class="nlm-card__inner">
               <div class="nlm-card__front">
                 <div class="nlm-card__top-bar">
-                  <div class="nlm-card__badge">QUESTION</div>
+                  <div class="nlm-card__badge">Question</div>
                   <span class="nlm-card__difficulty" id="cardDifficulty"></span>
                 </div>
                 <div class="nlm-card__content">
                   <div class="nlm-card__text" id="cardQuestion"></div>
                 </div>
-                <div class="nlm-card__hint">&#9757; Clique pour voir la r&eacute;ponse</div>
+                <div class="nlm-card__hint">Touche la carte pour voir la r&eacute;ponse</div>
               </div>
               <div class="nlm-card__back">
-                <div class="nlm-card__badge nlm-card__badge--answer">R&Eacute;PONSE</div>
+                <div class="nlm-card__badge nlm-card__badge--answer">R&eacute;ponse</div>
                 <div class="nlm-card__content">
                   <div class="nlm-card__answer-text" id="cardAnswer"></div>
                 </div>
@@ -215,9 +215,9 @@
       </div>
 
       <div class="mobile-bar" id="mobileBar">
-        <button class="mobile-bar__btn mobile-bar__btn--wrong" onclick="App.answer(false)">&#10007;</button>
-        <button class="mobile-bar__btn mobile-bar__btn--skip" onclick="App.skipCard()">&#8594;</button>
-        <button class="mobile-bar__btn mobile-bar__btn--right" onclick="App.answer(true)">&#10003;</button>
+        <button class="mobile-bar__btn mobile-bar__btn--wrong" onclick="App.answer(false)" aria-label="Je ne savais pas">&#10007;</button>
+        <button class="mobile-bar__btn mobile-bar__btn--skip" onclick="App.skipCard()" aria-label="Passer">&#8594;</button>
+        <button class="mobile-bar__btn mobile-bar__btn--right" onclick="App.answer(true)" aria-label="Je savais">&#10003;</button>
       </div>
     </div>
   </div>
@@ -286,7 +286,7 @@
   <footer class="footer"><span>BOX &mdash; Coll&egrave;ge Albert Roussel, Tourcoing</span><a href="#" onclick="App.showScreen('delete'); return false;">Administration</a></footer>
 
   <script src="js/chimney.js?v=1"></script>
-  <script src="js/config.js?v=24"></script>
-  <script src="js/app.js?v=28"></script>
+  <script src="js/config.js?v=25"></script>
+  <script src="js/app.js?v=33"></script>
 </body>
 </html>
