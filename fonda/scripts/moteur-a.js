@@ -69,9 +69,9 @@ function principal(argv) {
 
   const avant = validerCalendrier(calendrier, { referentiel, catalogue, publics });
   if (!avant.valide) throw new Error(`calendar.json invalide en entrée : ${avant.erreurs.join(' ; ')}`);
-  const sorties = orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui });
-  // Le menu ne connaît pas encore les publics (phase 2) : un lot servi à une bande qui l'exclut
-  // ou hors de sa réservation fait échouer la passe ICI, sans rien écrire.
+  const sorties = orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui, publics });
+  // Le menu choisit le lot par bande selon publics.json (phase 2, SPEC §5 bis) ; filet : un lot
+  // servi à une bande qui l'exclut ou hors de sa réservation fait échouer la passe ICI, sans rien écrire.
   const apres = validerCalendrier(sorties.calendar, { referentiel, catalogue, publics });
   if (!apres.valide) throw new Error(`calendar.json produit invalide : ${apres.erreurs.join(' ; ')}`);
 

@@ -79,8 +79,8 @@ function mesurer({ evenements, calendrier, referentiel, memoire, horloge }) {
   return { agregation, couleurs, frequence, promotion };
 }
 
-function composerSur(m, referentiel, catalogue, calendrier) {
-  return composer({ frequences: m.frequence, promotions: m.promotion, couleurs: m.couleurs, referentiel, calendrier, catalogue });
+function composerSur(m, referentiel, catalogue, calendrier, publics) {
+  return composer({ frequences: m.frequence, promotions: m.promotion, couleurs: m.couleurs, referentiel, calendrier, catalogue, publics });
 }
 
 // Dimanches STRICTEMENT compris entre deux jours (1970-01-01 = jeudi : dimanche <=> j % 7 === 3).
@@ -198,7 +198,8 @@ function tableauDeBord({ referentiel, resultat, aujourdhui }) {
   };
 }
 
-function orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui } = {}) {
+// publics (publics.json, facultatif ; exigé et validé par moteur-a.js) : lot choisi par bande (SPEC §5 bis).
+function orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujourdhui, publics } = {}) {
   const auj = jour(aujourdhui, 'aujourdhui');
   if (!objet(calendrier) || typeof calendrier.annee_scolaire !== 'string' || !ANNEE_SCOLAIRE.test(calendrier.annee_scolaire)) throw new TypeError('calendrier.annee_scolaire : "AAAA-AAAA" attendu');
   if (!Array.isArray(calendrier.semaines) || !Array.isArray(calendrier.periodes) || calendrier.periodes.length === 0) throw new TypeError('calendrier : periodes (non vide) et semaines attendus');
@@ -228,13 +229,13 @@ function orchestrer({ evenements, calendrier, referentiel, catalogue, etat, aujo
   const iRef = cal.semaines.findIndex((s) => jour(s.au, 'calendrier.semaines.au') >= auj);
   let menu;
   if (iRef >= 0) {
-    menu = composerSur(m, referentiel, catalogue, { ...cal, semaines: cal.semaines.slice(0, iRef) });
+    menu = composerSur(m, referentiel, catalogue, { ...cal, semaines: cal.semaines.slice(0, iRef) }, publics);
   } else {
     // Semaines entièrement passées (jamais servies) ajoutées sans entrée, puis la semaine jouable.
-    menu = composerSur(m, referentiel, catalogue, cal);
+    menu = composerSur(m, referentiel, catalogue, cal, publics);
     while (menu.semaine_cible !== null && jour(menu.semaine_cible.au, 'semaine_cible.au') < auj) {
       cal.semaines.push(semaine(menu.semaine_cible, []));
-      menu = composerSur(m, referentiel, catalogue, cal);
+      menu = composerSur(m, referentiel, catalogue, cal, publics);
     }
     if (menu.semaine_cible !== null) cal.semaines.push(semaine(menu.semaine_cible, entreesDuMenu(menu.menu)));
     if (cal.semaines.length > calendrier.semaines.length) cal.last_updated = aujourdhui;

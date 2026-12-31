@@ -4,13 +4,14 @@
 // « tests d'abord »). Zéro dépendance : test runner natif Node. Fixtures synthétiques et anonymes.
 //
 // Contrat testé :
-//   composer({ frequences, promotions, couleurs, referentiel, calendrier, catalogue }) -> {
+//   composer({ frequences, promotions, couleurs, referentiel, calendrier, catalogue, publics? }) -> {
 //     periode_id,
 //     semaine_cible: { du, au, iso_week, periode_id } | null,
 //     menu: [ { bande, entrees: [ { notion_id, matiere, palier, difficulte: { valeur, source }, set_id } ] } ],
 //     candidats_trou: [ { notion_id, matiere, palier } ],
 //     ignores: { calendrier_hors_referentiel, catalogue_hors_referentiel,
-//                non_retenus: [ { notion_id, palier, motif } ] },
+//                non_retenus: [ { notion_id, palier, motif } ],
+//                sans_lot_bande: [ { bande, notion_id, palier } ] },   // phase 2, 2026-12-31
 //   }
 //   exports : composer, INTERVALLE_ACQUISE (8 = plafond de l'échelle du module 3), PERIODES_PLANCHER (2).
 //
@@ -42,7 +43,8 @@
 //     (rouge > ambre > vert > gris) -> priorite_initiale (rouge > ambre > vert > absente) ->
 //     retard (semaines de classe au-delà de l'intervalle ; jamais servie = le plus grand) ->
 //     notion_id par unités de code. Les perdantes : motif « priorite_perdue ».
-//   - MENU : une entrée par matière retenue, IDENTIQUE pour chaque bande active (clés de
+//   - LOT PAR BANDE (phase 2, décision d'Éric du 2026-12-31) : voir « menu — lots par bande ».
+//   - MENU : une entrée par matière retenue, même notion et même palier pour chaque bande active (clés de
 //     periodes[cible].bandes, triées par unités de code) ; entrées triées par matière (unités de
 //     code : français, maths). Période cible sans bande : menu vide, motif « aucune_bande ».
 //   - ignores.non_retenus : une ligne par notion non retenue (pas_due, sans_fiche,
@@ -161,10 +163,10 @@ const calendrier = (semaines = [], periodes = PERIODES) => ({ version: 2, zone: 
 // Lundis de classe du fixture.
 const W = { 45: '2026-11-02', 46: '2026-11-09', 47: '2026-11-16', 48: '2026-11-23', 49: '2026-11-30', 50: '2026-12-07', 51: '2026-12-14', 1: '2027-01-04', 2: '2027-01-11', 3: '2027-01-18' };
 
-function run({ ref = REF, f, p, c, cal = calendrier(), cat } = {}) {
+function run({ ref = REF, f, p, c, cal = calendrier(), cat, publics } = {}) {
   return composer({
     frequences: f || frequences({}, ref), promotions: p || promotions({}, ref), couleurs: c || couleurs({}, ref),
-    referentiel: ref, calendrier: cal, catalogue: cat || catalogue(null, ref),
+    referentiel: ref, calendrier: cal, catalogue: cat || catalogue(null, ref), publics,
   });
 }
 
@@ -191,7 +193,7 @@ describe('menu — cadre', () => {
     assert.deepEqual(Object.keys(r), ['periode_id', 'semaine_cible', 'menu', 'candidats_trou', 'ignores']);
     assert.equal(r.periode_id, 'P2');
     assert.deepEqual(Object.keys(r.semaine_cible), ['du', 'au', 'iso_week', 'periode_id']);
-    assert.deepEqual(Object.keys(r.ignores), ['calendrier_hors_referentiel', 'catalogue_hors_referentiel', 'non_retenus']);
+    assert.deepEqual(Object.keys(r.ignores), ['calendrier_hors_referentiel', 'catalogue_hors_referentiel', 'non_retenus', 'sans_lot_bande']);
     assert.deepEqual(Object.keys(r.menu[0]), ['bande', 'entrees']);
     assert.deepEqual(Object.keys(r.menu[0].entrees[0]), ['notion_id', 'matiere', 'palier', 'difficulte', 'set_id']);
   });
@@ -614,6 +616,98 @@ describe('menu — forme du menu', () => {
     const r = run({ cal: calendrier([sem(W[51])]) });
     assert.notEqual(r.menu[0].entrees[0], r.menu[1].entrees[0]);
     assert.notEqual(r.menu[0].entrees[0].difficulte, r.menu[1].entrees[0].difficulte);
+  });
+});
+
+// --- Lots par bande (publics.json, phase 2 « lots 6e », décision d'Éric du 2026-12-31) ------
+// La NOTION et le PALIER restent communs à toutes les bandes (modèle interniveau, §1) ; seul le
+// LOT est choisi par bande : lots refusés à la bande écartés (refusPourBande), lots RÉSERVÉS à la
+// bande préférés, puis reprise du lot de la dernière semaine servie s'il reste dans ce choix,
+// sinon le plus grand. Aucun lot admissible : la bande n'a pas d'entrée dans cette matière, ligne
+// { bande, notion_id, palier } dans ignores.sans_lot_bande. publics absent : règle antérieure.
+
+describe('menu — lots par bande (publics)', () => {
+  const ref = refDe(G);
+  const [l1, l2, l3, l10] = ['01', '02', '03', '10'].map((nn) => lot(G, 'nI', nn));
+  const pub = (reserves = {}, exclus = {}) => ({ schema: 'publics-fonda/v1', note: '', reserves, exclus });
+  // Semaine cible = début de P3 (bandes c3 et c4-milieu) après une semaine de P2.
+  const runP3 = (lots, publics, semaines = [sem(W[51])]) => run({ ref, f: frequences({ [`${G}|nI`]: 1 }, ref), cal: calendrier(semaines), cat: catalogue(lots, ref), publics });
+  const lotDe = (r, bande) => { const b = r.menu.find((x) => x.bande === bande); const e = b && b.entrees.find((x) => x.notion_id === G); return e ? e.set_id : null; };
+
+  test('publics absent : ignores.sans_lot_bande vide, même lot pour toutes les bandes', () => {
+    const r = runP3([l1, l2]);
+    assert.deepEqual(r.ignores.sans_lot_bande, []);
+    assert.deepEqual([lotDe(r, 'c3'), lotDe(r, 'c4-milieu')], [l2, l2]);
+  });
+
+  test('publics sans réserve ni exclusion : résultat identique à publics absent', () => {
+    for (const semaines of [[sem(W[51])], [sem(W[51], [[G, 'nI', l1]])]]) {
+      assert.deepEqual(runP3([l1, l2, l10], pub(), semaines), runP3([l1, l2, l10], undefined, semaines));
+    }
+  });
+
+  test('lot réservé à c3 : servi à c3 seulement ; les autres bandes prennent le plus grand lot non réservé', () => {
+    const r = runP3([l1, l2, l3], pub({ [l3]: ['c3'] }));
+    assert.equal(lotDe(r, 'c3'), l3);
+    assert.equal(lotDe(r, 'c4-milieu'), l2);
+    assert.deepEqual(r.ignores.sans_lot_bande, []);
+  });
+
+  test('lot exclu pour c3 : c3 prend le plus grand lot restant', () => {
+    const r = runP3([l1, l2], pub({}, { c3: [l2] }));
+    assert.equal(lotDe(r, 'c3'), l1);
+    assert.equal(lotDe(r, 'c4-milieu'), l2);
+  });
+
+  test('lot réservé préféré à la reprise d\'un lot non réservé (bascule vers les lots de la bande)', () => {
+    const semaines = [sem(W[51]), sem(W[1], [[G, 'nI', l1, 'publie', 'c3'], [G, 'nI', l1, 'publie', 'c4-milieu']])];
+    const r = runP3([l1, l3], pub({ [l3]: ['c3'] }), semaines);
+    assert.equal(lotDe(r, 'c3'), l3);
+    assert.equal(lotDe(r, 'c4-milieu'), l1);
+  });
+
+  test('reprise par bande : chaque bande garde le lot admissible de la dernière semaine servie', () => {
+    const semaines = [sem(W[51]), sem(W[1], [[G, 'nI', l3, 'publie', 'c3'], [G, 'nI', l1, 'publie', 'c4-milieu']])];
+    const r = runP3([l1, l3, l10], pub({ [l3]: ['c3'] }, { c3: [l1] }), semaines);
+    assert.equal(lotDe(r, 'c3'), l3);
+    assert.equal(lotDe(r, 'c4-milieu'), l1, 'continuité : pas le plus grand (l10)');
+  });
+
+  test('aucun lot admissible pour une bande : pas d\'entrée pour elle, ligne dans sans_lot_bande ; la notion reste retenue', () => {
+    const r = runP3([l1, l2], pub({}, { c3: [l1, l2] }));
+    assert.equal(lotDe(r, 'c3'), null);
+    assert.equal(lotDe(r, 'c4-milieu'), l2);
+    assert.deepEqual(r.ignores.sans_lot_bande, [{ bande: 'c3', notion_id: G, palier: 'nI' }]);
+    assert.equal(motif(r, G), 'retenue');
+    assert.deepEqual(r.candidats_trou, []);
+  });
+
+  test('lot réservé à une autre bande seulement : refusé à la bande (sans_lot_bande)', () => {
+    const r = runP3([l3], pub({ [l3]: ['c3'] }));
+    assert.equal(lotDe(r, 'c3'), l3);
+    assert.equal(lotDe(r, 'c4-milieu'), null);
+    assert.deepEqual(r.ignores.sans_lot_bande, [{ bande: 'c4-milieu', notion_id: G, palier: 'nI' }]);
+  });
+
+  test('sans_lot_bande trié par bande puis notion_id ; l\'autre matière n\'est pas touchée', () => {
+    const r = run({ cal: calendrier([sem(W[51])]), publics: pub({}, { c3: [lot(G, 'nI'), lot(C, 'nI')] }) });
+    assert.deepEqual(r.ignores.sans_lot_bande, [{ bande: 'c3', notion_id: C, palier: 'nI' }, { bande: 'c3', notion_id: G, palier: 'nI' }]);
+    assert.deepEqual(r.menu.find((b) => b.bande === 'c3').entrees, []);
+    assert.equal(r.menu.find((b) => b.bande === 'c4-milieu').entrees.length, 2);
+  });
+
+  test('déterministe quel que soit l\'ordre des lots, des réserves et des exclusions ; publics non modifié', () => {
+    const p1 = geler(pub({ [l3]: ['c3'], [l10]: ['c3'] }, { c3: [l1, l2] }));
+    const p2 = pub({ [l10]: ['c3'], [l3]: ['c3'] }, { c3: [l2, l1] });
+    const a = runP3([l1, l2, l3, l10], p1);
+    assert.deepEqual(runP3([l10, l3, l2, l1], p2), a);
+    assert.deepEqual([lotDe(a, 'c3'), lotDe(a, 'c4-milieu')], [l10, l2]);
+  });
+
+  test('publics de forme inattendue -> TypeError', () => {
+    for (const publics of [null, [], 'x', {}, { reserves: {} }, { exclus: {} }, { reserves: [], exclus: {} }, { reserves: {}, exclus: [] }, { reserves: { [l1]: 'c3' }, exclus: {} }, { reserves: {}, exclus: { c3: l1 } }]) {
+      assert.throws(() => runP3([l1], publics), TypeError, JSON.stringify(publics));
+    }
   });
 });
 
