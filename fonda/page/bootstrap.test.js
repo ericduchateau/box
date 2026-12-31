@@ -1015,6 +1015,17 @@ describe('retour vers l\'index depuis un paquet libre', () => {
     assert.ok(versIndex(root), 'retour index absent sur l\'écran de fin');
   });
 
+  test('paquet : en-tête « ← Retour » vers l\'accueil FONDA (pas vers BOX) + invitation crayon', async () => {
+    const root = await demarrerBootstrap({ search: LIEN_CONSIGNE_NI });
+    const retours = tousParClasse(root, 'fonda-header__back').filter((a) => /^← Retour/.test(a.textContent));
+    assert.equal(retours.length, 1);
+    assert.equal(retours[0].textContent, '← Retour');
+    assert.match(retours[0].href, /\?fonda=1$/);
+    const crayon = tousParClasse(root, 'fonda-crayon');
+    assert.equal(crayon.length, 1, 'invitation crayon présente au-dessus de la carte');
+    assert.match(crayon[0].textContent, /crayon et une feuille/);
+  });
+
   test('défi du calendrier (niveau) : pas de lien vers l\'index (parcours de classe inchangé)', async () => {
     const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER });
     assert.match(texteDe(root), /— niveau 6e/);
@@ -1445,6 +1456,9 @@ describe('?fonda=1 — accueil « Notions de la semaine » (porte : sélecteur d
     assert.equal(prof[0].textContent, 'Espace profs : liens des défis (5e)');
     assert.equal(root.children[root.children.length - 1], prof[0], 'accès enseignant en dernier, après les liens élèves');
     assert.match(prof[0].href, new RegExp(`page=niveau&niveau=5e&semaine=${REF.S45.iso}$`), 'la semaine affichée est transmise');
+    const versBox = tousParClasse(root, 'fonda-header__back').filter((a) => a.textContent === '← Retour à BOX');
+    assert.equal(versBox.length, 1, 'seul l\'accueil ramène à BOX');
+    assert.ok(!/fonda=1/.test(versBox[0].href));
   });
 
   test('scénario MIXTE synthétique (toujours exercé) : tuile maths liée, tuile français div planifiée « En préparation »', async () => {

@@ -1211,3 +1211,62 @@ body[data-theme="fonda"] .footer { border-top: 1px solid var(--fonda-line); colo
   #fondaRoot a.fonda-cal-tuile:hover,
   #fondaRoot a.fonda-cal-tuile:focus-visible { transform: none; }
 }
+
+/* --- Sélecteur de niveau : grosses étiquettes bristol (retour d'Éric, 31/12/2026) --- */
+#fondaRoot .fonda-niveau-picker { gap: 18px; margin-bottom: 28px; }
+#fondaRoot .fonda-niveau-picker__titre {
+  font-family: 'Poppins', var(--font); font-weight: 800; font-size: 22px; color: var(--fonda-ink);
+}
+#fondaRoot .fonda-niveau-picker__grille {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 16px; max-width: 520px;
+}
+#fondaRoot .fonda-niveau-picker__bouton {
+  display: flex; align-items: center; justify-content: center; min-height: 88px;
+  background: var(--fonda-bristol); color: var(--fonda-card-ink);
+  border: 0; border-radius: 6px; border-top: 6px solid var(--fonda-amber);
+  font-family: 'Poppins', var(--font); font-weight: 800; font-size: 30px; letter-spacing: -.5px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 28px -12px rgba(0,0,0,.65);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+#fondaRoot .fonda-niveau-picker__bouton:hover,
+#fondaRoot .fonda-niveau-picker__bouton:focus-visible {
+  transform: translateY(-4px); box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 22px 34px -12px rgba(0,0,0,.7);
+}
+#fondaRoot .fonda-niveau-picker__bouton:focus-visible { outline: 3px solid var(--fonda-amber); outline-offset: 3px; }
+
+/* --- Invitation « crayon et feuille » au-dessus de la fiche ------------------------- */
+#fondaRoot .fonda-crayon {
+  display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: center;
+  margin: 0 0 18px; color: var(--fonda-ink);
+  font-family: var(--fonda-texte); font-size: 17px; line-height: 1.4;
+}
+#fondaRoot .fonda-crayon__icone {
+  grid-row: 1 / span 2; width: 34px; height: 34px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(45 16 16)'%3E%3Crect x='12' y='2' width='8' height='20' rx='1' fill='%23E0A43B' stroke='%23FDFDFD' stroke-width='1.5'/%3E%3Crect x='12' y='2' width='8' height='4' fill='%23F2A7C3' stroke='%23FDFDFD' stroke-width='1.5'/%3E%3Cpath d='M12 22 L16 30 L20 22 Z' fill='%23F6E7C6' stroke='%23FDFDFD' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M15 28 L16 30 L17 28 Z' fill='%23FDFDFD'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  transform-origin: 20% 85%;
+  animation: fonda-crayon-ecrit .45s ease-in-out .3s 4 alternate;
+}
+#fondaRoot .fonda-crayon__texte { grid-column: 2; }
+#fondaRoot .fonda-crayon__trait {
+  grid-column: 2; display: block; height: 10px; width: min(100%, 420px); margin-top: 4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6 C 15 1, 25 9, 40 5 S 65 2, 80 6 S 105 8, 119 3' fill='none' stroke='%23E0A43B' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") left center / 100% 100% no-repeat;
+  clip-path: inset(0 100% 0 0);
+  animation: fonda-crayon-trait 1.6s cubic-bezier(.6,.05,.3,1) .3s forwards;
+}
+@keyframes fonda-crayon-ecrit {
+  from { transform: rotate(-6deg) translateX(0); }
+  to   { transform: rotate(6deg) translateX(2px); }
+}
+@keyframes fonda-crayon-trait { to { clip-path: inset(0 0 0 0); } }
+
+@media (max-width: 480px) {
+  #fondaRoot .fonda-niveau-picker__grille { grid-template-columns: repeat(2, 1fr); }
+  #fondaRoot .fonda-crayon { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fondaRoot .fonda-niveau-picker__bouton { transition: none; }
+  #fondaRoot .fonda-niveau-picker__bouton:hover,
+  #fondaRoot .fonda-niveau-picker__bouton:focus-visible { transform: none; }
+  #fondaRoot .fonda-crayon__icone { animation: none; }
+  #fondaRoot .fonda-crayon__trait { animation: none; clip-path: none; }
+}

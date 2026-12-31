@@ -231,7 +231,10 @@
   // css/style.css (.fonda-lockup/.fonda-sign/.fonda-header__back). Chantier visuel
   // uniquement (docs/box-fonda-design/BRIEF.md) : navigation plein-rechargement,
   // pas de repaint en place — cohérent avec App.goFonda() côté BOX.
-  function construireHeader() {
+  // `versBox` : seul l'accueil « Notions de la semaine » (et le sélecteur de niveau tant
+  // qu'aucun niveau n'est mémorisé) ramène à BOX ; partout ailleurs, « Retour » ramène
+  // à l'accueil FONDA (demande d'Éric, 31/12/2026).
+  function construireHeader({ versBox = false } = {}) {
     const header = document.createElement('div');
     header.className = 'fonda-header';
 
@@ -274,8 +277,8 @@
 
     const retour = document.createElement('a');
     retour.className = 'fonda-header__back';
-    retour.href = window.location.pathname;
-    retour.textContent = '← Retour à BOX';
+    retour.href = versBox ? window.location.pathname : `${window.location.pathname}?fonda=1`;
+    retour.textContent = versBox ? '← Retour à BOX' : '← Retour';
 
     header.append(lockup, retour);
     return header;
@@ -325,7 +328,7 @@
   // au lieu de la page niveau ; toujours les 4 niveaux par défaut.
   function rendreSelecteurNiveau(root, { semaineEntry, semaineParam, accueil = false } = {}) {
     root.innerHTML = '';
-    root.appendChild(construireHeader());
+    root.appendChild(construireHeader({ versBox: accueil && !lireNiveauMemorise() }));
 
     // Calendrier v2 : une entrée de bande (sans niveau_cible) vaut pour chacun de ses niveaux.
     const niveauxProgrammes = !accueil && semaineEntry && Array.isArray(semaineEntry.entrees)
@@ -584,6 +587,24 @@
     return (r && typeof r.nom_affiche === 'string' && r.nom_affiche.trim()) ? r : BADGE_SANS_NOM;
   }
 
+  // Invitation « crayon + brouillon » au-dessus de la carte : le crayon trace un trait une
+  // fois au chargement (CSS, coupé si l'utilisateur demande moins de mouvement).
+  function construireInviteCrayon() {
+    const p = document.createElement('p');
+    p.className = 'fonda-crayon';
+    const icone = document.createElement('span');
+    icone.className = 'fonda-crayon__icone';
+    icone.setAttribute('aria-hidden', 'true');
+    const texte = document.createElement('span');
+    texte.className = 'fonda-crayon__texte';
+    texte.textContent = 'Sors un crayon et une feuille : ta tête réfléchit mieux quand ta main écrit.';
+    const trait = document.createElement('span');
+    trait.className = 'fonda-crayon__trait';
+    trait.setAttribute('aria-hidden', 'true');
+    p.append(icone, texte, trait);
+    return p;
+  }
+
   // Rendu d'un paquet de cartes, une à la fois, via le composant T2 — "Carte
   // suivante" après chaque résultat, écran de fin en bout de paquet. `contexte.niveau`
   // optionnel (présent pour un vrai défi résolu par calendrier, absent pour un paquet
@@ -619,6 +640,8 @@
     });
     compteur.append(compteurTexte, pastilles);
     root.appendChild(compteur);
+
+    root.appendChild(construireInviteCrayon());
 
     const carteHost = document.createElement('div');
     root.appendChild(carteHost);
@@ -1318,7 +1341,7 @@
     const vue = notionsDeLaSemaine({ calendrier, catalogue, referentiel, bande, maintenant: new Date() });
 
     root.innerHTML = '';
-    root.appendChild(construireHeader());
+    root.appendChild(construireHeader({ versBox: true }));
     root.appendChild(construireBandeau(vue.bandeau));
     root.appendChild(el('h2', '', 'Notions de la semaine'));
     let sousTitre;
