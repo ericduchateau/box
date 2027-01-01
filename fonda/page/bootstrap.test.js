@@ -1562,6 +1562,13 @@ describe('?fonda=1&page=calendrier — page d\'affichage par période', () => {
     assert.equal(actif[0].textContent, '5e');
   });
 
+  test('calendrier : aucun rappel « Bilan et justification à rédiger » visible des élèves', async () => {
+    const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=calendrier&niveau=5e' });
+    assert.doesNotMatch(texteDe(root), /à rédiger avant la génération/);
+    const avecBilan = CALENDRIER_REEL.periodes.filter((p) => p.bilan).length;
+    assert.ok(tousParClasse(root, 'fonda-cal-bilan').length <= avecBilan, 'un encadré de bilan seulement pour un bilan rédigé');
+  });
+
   test('calendrier ?niveau=4e : bouton 4e actif, programme de la bande milieu (même que la 5e)', async () => {
     const r4 = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=calendrier&niveau=4e' });
     const actif = tousParClasse(r4, 'fonda-cal-bandes__lien--actif');

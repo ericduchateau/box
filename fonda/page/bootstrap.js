@@ -1334,15 +1334,15 @@
       return section;
     }
 
-    const bilan = el('div', 'fonda-cal-bilan');
-    bilan.appendChild(el('div', 'fonda-cal-bilan__titre', 'Bilan de période'));
+    // Bilan de période : affiché seulement une fois rédigé dans le calendrier. Tant qu'il
+    // manque, rien (décision Éric, 01/01/2027 : le rappel interne n'est pas pour les élèves).
     if (p.bilan) {
+      const bilan = el('div', 'fonda-cal-bilan');
+      bilan.appendChild(el('div', 'fonda-cal-bilan__titre', 'Bilan de période'));
       bilan.appendChild(el('p', '', p.bilan));
       if (p.justification) bilan.appendChild(el('p', 'fonda-cal-bilan__justif', p.justification));
-    } else {
-      bilan.appendChild(el('p', 'fonda-cal-bilan__justif', 'Bilan et justification à rédiger avant la génération de la période.'));
+      section.appendChild(bilan);
     }
-    section.appendChild(bilan);
 
     const semaines = el('div', 'fonda-cal-semaines');
     p.semaines.forEach((s) => {
