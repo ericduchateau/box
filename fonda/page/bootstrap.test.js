@@ -585,10 +585,23 @@ describe('chargement des dépendances FONDA en conditions navigateur (aucun glob
   test('lien de défi (calendrier) : graphe complet chargé dans l\'ordre, une seule fois, et le défi se lance', async () => {
     const journalScripts = [];
     const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER, journalScripts });
-    assert.deepEqual(journalScripts, [...ORDRE, MOTEUR], 'moteur chargé en dernier, après résolution de l\'entrée');
+    // Le temple (décor) se charge APRÈS le moteur, hors du graphe du défi.
+    const DECOR = /^fonda\/page\/(vendor\/matter\.min|temple)\.js/;
+    assert.deepEqual(journalScripts.filter((s) => !DECOR.test(s)), [...ORDRE, MOTEUR], 'moteur chargé en dernier, après résolution de l\'entrée');
+    journalScripts.filter((s) => DECOR.test(s)).forEach((s) => {
+      assert.ok(journalScripts.indexOf(s) > journalScripts.indexOf(MOTEUR), `${s} chargé avant le moteur`);
+    });
     assert.match(texteDe(root), /— niveau 6e/);
     assert.match(texteDe(root), /Carte 1 \/ 6/);
   });
+
+  for (const fichier of ['fonda/page/vendor/matter.min.js', 'fonda/page/temple.js']) {
+    test(`échec réseau du temple (${fichier}) : le défi continue, sans message d'erreur`, async () => {
+      const root = await demarrerBootstrap({ search: `?fonda=1&page=carte&set=${SET_CONSIGNE_NI}`, echecs: new Set([fichier]) });
+      assert.match(texteDe(root), /Carte 1 \//);
+      assert.doesNotMatch(texteDe(root), /Impossible|pas disponible/);
+    });
+  }
 
   test('page niveau avec défis programmés : FondaLiens disponible (plus de "FondaLiens is undefined")', async () => {
     const journalScripts = [];
@@ -1530,12 +1543,12 @@ describe('?fonda=1&page=calendrier — page d\'affichage par période', () => {
     if (entreesPeriode(CALENDRIER_REEL.periodes[1].id).length === 0) assert.match(texteDe(periodes[1]), /À générer avant la reprise/);
   });
 
-  test('sélecteur de bande : 3 bandes, active marquée ; bande c4-fin vide -> « Pas encore de programme »', async () => {
+  test('sélecteur du calendrier : un bouton PAR niveau (jamais « 5e – 4e »), actif marqué ; bande c4-fin vide -> « Pas encore de programme »', async () => {
     const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=calendrier&bande=c4-fin' });
     const liens = tousParClasse(root, 'fonda-cal-bandes__lien');
-    assert.deepEqual(liens.map((a) => a.textContent), ['6e', '5e – 4e', '3e']);
-    assert.equal(liens[2].attributes['aria-current'], 'page');
-    assert.ok(liens.every((a) => /page=calendrier&bande=/.test(a.href)));
+    assert.deepEqual(liens.map((a) => a.textContent), ['6e', '5e', '4e', '3e']);
+    assert.equal(liens[3].attributes['aria-current'], 'page');
+    assert.ok(liens.every((a) => /page=calendrier&niveau=(6e|5e|4e|3e)$/.test(a.href)));
     if (entreesBande('c4-fin').length === 0) {
       assert.ok(tousParClasse(root, 'fonda-message').some((p) => /Pas encore de programme pour les 3e/.test(p.textContent)));
       assert.equal(tousParClasse(root, 'fonda-cal-tuile').length, 0);
@@ -1546,7 +1559,15 @@ describe('?fonda=1&page=calendrier — page d\'affichage par période', () => {
     const root = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=calendrier&bande=__proto__' });
     const actif = tousParClasse(root, 'fonda-cal-bandes__lien--actif');
     assert.equal(actif.length, 1);
-    assert.equal(actif[0].textContent, '5e – 4e');
+    assert.equal(actif[0].textContent, '5e');
+  });
+
+  test('calendrier ?niveau=4e : bouton 4e actif, programme de la bande milieu (même que la 5e)', async () => {
+    const r4 = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=calendrier&niveau=4e' });
+    const actif = tousParClasse(r4, 'fonda-cal-bandes__lien--actif');
+    assert.deepEqual(actif.map((a) => a.textContent), ['4e']);
+    const r5 = await demarrerLe(REF.S45.jour, { search: '?fonda=1&page=calendrier&niveau=5e' });
+    assert.equal(tousParClasse(r4, 'fonda-cal-tuile').length, tousParClasse(r5, 'fonda-cal-tuile').length);
   });
 
   test('page niveau (parcours existant) avec le vrai calendrier v2 : liens des seules fiches PUBLIÉES de la semaine, jamais de lien planifié', async () => {

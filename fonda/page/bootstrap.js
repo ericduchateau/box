@@ -326,6 +326,16 @@
   // courante si elle a des défis programmés, sinon les 4 niveaux par défaut.
   // `accueil: true` : porte de l'accueil « Notions de la semaine » (liens ?fonda=1&niveau=…)
   // au lieu de la page niveau ; toujours les 4 niveaux par défaut.
+  // Éventail « table de casino » : chaque niveau est une carte à jouer, décalée sur un
+  // arc de cercle (angle et abaissement lus en CSS via --o, position depuis le centre).
+  function placerEnEventail(carte, i, n) {
+    if (carte && carte.style && typeof carte.style.setProperty === 'function') {
+      carte.style.setProperty('--o', String(i - (n - 1) / 2));
+      carte.style.setProperty('--oa', String(Math.abs(i - (n - 1) / 2)));
+    }
+    if (carte && carte.dataset) carte.dataset.niveau = carte.textContent;
+  }
+
   function rendreSelecteurNiveau(root, { semaineEntry, semaineParam, accueil = false } = {}) {
     root.innerHTML = '';
     root.appendChild(construireHeader({ versBox: accueil && !lireNiveauMemorise() }));
@@ -351,10 +361,11 @@
     const grille = document.createElement('div');
     grille.className = 'fonda-niveau-picker__grille';
     const base = window.location.pathname;
-    niveaux.forEach((niveau) => {
+    niveaux.forEach((niveau, i) => {
       const lien = document.createElement('a');
       lien.className = 'fonda-niveau-picker__bouton';
       lien.textContent = niveau;
+      placerEnEventail(lien, i, niveaux.length);
       const params = new URLSearchParams();
       params.set('fonda', '1');
       if (!accueil) params.set('page', 'niveau');
@@ -605,6 +616,60 @@
     return p;
   }
 
+  // Temple de la craie (fonda/page/temple.js, maquette docs/box-fonda-design/prototype-temple/) :
+  // une colonne par carte réussie, le fronton DELAI_FRONTON_MS après la dernière carte, et
+  // la page qui tremble à chaque impact. PUREMENT DÉCORATIF et jamais bloquant : chargé
+  // après le rendu de la carte ; s'il échoue (hors ligne, pas de canvas), le défi continue
+  // sans temple. Les colonnes gagnées avant la fin du chargement sont rejouées ensuite.
+  const DELAI_FRONTON_MS = 2500;
+  const CHEMIN_MATTER = 'fonda/page/vendor/matter.min.js?v=1';
+  const CHEMIN_TEMPLE = 'fonda/page/temple.js?v=1';
+
+  function preparerTemple(root, lot, entree) {
+    const etat = { hote: null, instance: null, gagnees: new Set(), frontonDemande: false, minuteur: null };
+    const rien = { hote: null, carteTerminee() {} };
+    if (!document || typeof document.createElement !== 'function') return rien;
+    const hote = document.createElement('div');
+    hote.className = 'fonda-temple';
+    root.appendChild(hote);
+    etat.hote = hote;
+
+    const notionId = (lot && lot.notion_id) || (entree && entree.notion_id) || '';
+    Promise.resolve()
+      .then(() => chargerScript(CHEMIN_MATTER, 'Matter'))
+      .then(() => chargerScript(CHEMIN_TEMPLE, 'FondaTemple'))
+      .then(() => {
+        const inst = window.FondaTemple.creer(hote, {
+          places: lot.cartes.length,
+          notionId,
+          cibleSecousse: document.body || null,
+        });
+        if (!inst) throw new Error('temple indisponible');
+        etat.instance = inst;
+        etat.gagnees.forEach(() => inst.colonne());
+        if (etat.frontonDemande) inst.fronton();
+      })
+      .catch(() => { if (hote.parentNode && hote.parentNode.removeChild) hote.parentNode.removeChild(hote); etat.hote = null; });
+
+    return {
+      get hote() { return etat.hote; },
+      carteTerminee(index, reussie, derniere) {
+        try {
+          if (reussie && !etat.gagnees.has(index)) {
+            etat.gagnees.add(index);
+            if (etat.instance) etat.instance.colonne();
+          }
+          if (derniere && !etat.minuteur && !etat.frontonDemande) {
+            etat.minuteur = setTimeout(() => {
+              etat.frontonDemande = true;
+              if (etat.instance) etat.instance.fronton();
+            }, DELAI_FRONTON_MS);
+          }
+        } catch { /* décor : jamais bloquant */ }
+      },
+    };
+  }
+
   // Rendu d'un paquet de cartes, une à la fois, via le composant T2 — "Carte
   // suivante" après chaque résultat, écran de fin en bout de paquet. `contexte.niveau`
   // optionnel (présent pour un vrai défi résolu par calendrier, absent pour un paquet
@@ -641,6 +706,8 @@
     compteur.append(compteurTexte, pastilles);
     root.appendChild(compteur);
 
+    const temple = preparerTemple(root, lot, entree);
+
     root.appendChild(construireInviteCrayon());
 
     const carteHost = document.createElement('div');
@@ -658,6 +725,8 @@
     function afficherFin() {
       root.innerHTML = '';
       root.appendChild(construireHeader());
+      // Le temple reste à l'écran de fin : c'est là que le fronton finit de se poser.
+      if (temple.hote) root.appendChild(temple.hote);
       const fin = document.createElement('p');
       fin.className = 'fonda-message';
       fin.textContent = `Paquet terminé — ${lot.cartes.length} carte(s) vue(s).`;
@@ -683,6 +752,8 @@
         // l'index courant — jamais figé au montage.
         onResultat(r) {
           if (r.carte_terminee === true) suivant.style.display = '';
+          // Temple (décor) : une colonne par carte réussie, le fronton après la dernière.
+          if (r.carte_terminee === true) temple.carteTerminee(index, r.reussite === true, index === lot.cartes.length - 1);
           const carte = lot.cartes[index];
           emettreTentative(contexte, carte && carte.item_id, r);
         },
@@ -1221,13 +1292,15 @@
     return tuile;
   }
 
-  function construireSelecteurBande(bandeActive, page) {
+  // Un bouton PAR NIVEAU (décision Éric, 01/01/2027) : jamais un bouton commun « 5e – 4e »,
+  // même si la 5e et la 4e partagent le même programme (bande c4-milieu).
+  function construireSelecteurBande(niveauActif, page) {
     const nav = el('nav', 'fonda-cal-bandes');
-    nav.setAttribute('aria-label', 'Bande de niveaux');
-    Object.keys(LIBELLES_BANDE).forEach((b) => {
-      const a = el('a', `fonda-cal-bandes__lien${b === bandeActive ? ' fonda-cal-bandes__lien--actif' : ''}`, LIBELLES_BANDE[b]);
-      a.href = hrefFonda({ page, bande: b });
-      if (b === bandeActive) a.setAttribute('aria-current', 'page');
+    nav.setAttribute('aria-label', 'Niveau');
+    NIVEAUX_DEFAUT.forEach((n) => {
+      const a = el('a', `fonda-cal-bandes__lien${n === niveauActif ? ' fonda-cal-bandes__lien--actif' : ''}`, n);
+      a.href = hrefFonda({ page, niveau: n });
+      if (n === niveauActif) a.setAttribute('aria-current', 'page');
       nav.appendChild(a);
     });
     return nav;
@@ -1296,16 +1369,26 @@
     try { return localStorage.getItem(CLE_NIVEAU); } catch { return null; }
   }
 
-  function bandeDemandee() {
+  // Niveau affiché par le calendrier : ?niveau= s'il est valide ; sinon ?bande= (anciens
+  // liens, accueil, Devoirs faits) -> le niveau mémorisé s'il est de cette bande, sinon le
+  // premier niveau de la bande ; sinon le niveau mémorisé ; sinon la 5e (bande par défaut).
+  function niveauDuCalendrier() {
+    const n = param('niveau');
+    if (NIVEAUX_DEFAUT.includes(n)) return n;
+    const memo = lireNiveauMemorise();
+    const memoValide = NIVEAUX_DEFAUT.includes(memo) ? memo : null;
     const b = param('bande');
-    if (b && Object.prototype.hasOwnProperty.call(LIBELLES_BANDE, b)) return b;
-    const n = lireNiveauMemorise();
-    return (n && window.FondaLiens.bandeDuNiveau(n)) || BANDE_DEFAUT;
+    if (b && Object.prototype.hasOwnProperty.call(LIBELLES_BANDE, b)) {
+      if (memoValide && window.FondaLiens.bandeDuNiveau(memoValide) === b) return memoValide;
+      return window.FondaLiens.niveauxDeLaBande(b)[0];
+    }
+    return memoValide || window.FondaLiens.niveauxDeLaBande(BANDE_DEFAUT)[0];
   }
 
   function renderPageCalendrier({ calendrier, catalogue, referentiel }) {
     const root = racineFonda();
-    const bande = bandeDemandee();
+    const niveauCal = niveauDuCalendrier();
+    const bande = window.FondaLiens.bandeDuNiveau(niveauCal) || BANDE_DEFAUT;
     const vue = construireVueCalendrier({ calendrier, catalogue, referentiel, bande, maintenant: new Date() });
     root.innerHTML = '';
     root.appendChild(construireHeader());
@@ -1319,10 +1402,10 @@
     const titre = el('h2', '', 'Calendrier des fondamentaux');
     root.appendChild(titre);
     root.appendChild(el('p', 'fonda-cal-intro', 'En général, chaque semaine : une fiche de numératie (maths) et une de littératie (français). Certaines semaines n\'en ont qu\'une, quand la notion prévue nécessite un document visuel que BOX ne propose pas encore. La couleur marque la difficulté, les étoiles le palier.'));
-    root.appendChild(construireSelecteurBande(bande, 'calendrier'));
+    root.appendChild(construireSelecteurBande(niveauCal, 'calendrier'));
     root.appendChild(construireLegende());
     if (vue.periodes.every((p) => p.vide)) {
-      root.appendChild(el('p', 'fonda-message', `Pas encore de programme pour les ${LIBELLES_BANDE[bande]}.`));
+      root.appendChild(el('p', 'fonda-message', `Pas encore de programme pour les ${niveauCal}.`));
     }
     // Ouverte : la période en cours, sinon la première à venir qui a des fiches.
     const ouverte = vue.periodes.find((p) => !p.vide && p.statut === 'en_cours')
@@ -1485,8 +1568,9 @@
       const bloc = el('div', 'fonda-niveau-picker');
       bloc.appendChild(el('p', 'fonda-niveau-picker__titre', 'Quel est ton niveau ?'));
       const grille = el('div', 'fonda-niveau-picker__grille');
-      NIVEAUX_DEFAUT.forEach((n) => {
+      NIVEAUX_DEFAUT.forEach((n, i) => {
         const a = el('a', 'fonda-niveau-picker__bouton', n);
+        placerEnEventail(a, i, NIVEAUX_DEFAUT.length);
         a.href = hrefDf({ niveau: n, entrainement });
         grille.appendChild(a);
       });
