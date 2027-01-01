@@ -3,7 +3,7 @@
    College Albert Roussel, Tourcoing
    ============================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@700;800&family=Atkinson+Hyperlegible:wght@400;700&family=Playwrite+FR+Moderne:wght@400&display=swap');
 
 :root {
   --primary: #2563eb;
@@ -1217,22 +1217,59 @@ body[data-theme="fonda"] .footer { border-top: 1px solid var(--fonda-line); colo
 #fondaRoot .fonda-niveau-picker__titre {
   font-family: 'Poppins', var(--font); font-weight: 800; font-size: 22px; color: var(--fonda-ink);
 }
+/* Éventail « table de casino » (01/01/2027) : chaque niveau est une carte à jouer posée
+   sur un arc de cercle (--o = écart au centre, --oa = sa valeur absolue, posés en JS).
+   À l'ouverture, les cartes partent du paquet et s'étalent (une seule fois). */
 #fondaRoot .fonda-niveau-picker__grille {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 16px; max-width: 520px;
+  --w: clamp(80px, 21vw, 150px);
+  --recouvre: calc(var(--w) * .16);
+  display: flex; flex-wrap: nowrap; gap: 0; justify-content: center; align-items: flex-end;
+  padding: 26px 0 calc(var(--w) * .28);
+  margin: 0 auto;
 }
 #fondaRoot .fonda-niveau-picker__bouton {
-  display: flex; align-items: center; justify-content: center; min-height: 88px;
-  background: var(--fonda-bristol); color: var(--fonda-card-ink);
-  border: 0; border-radius: 6px; border-top: 6px solid var(--fonda-amber);
-  font-family: 'Poppins', var(--font); font-weight: 800; font-size: 30px; letter-spacing: -.5px;
-  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 28px -12px rgba(0,0,0,.65);
-  transition: transform .18s ease, box-shadow .18s ease;
+  --r: calc(var(--o, 0) * 11deg);
+  --y: calc(var(--oa, 0) * var(--oa, 0) * var(--w) * .09);
+  position: relative; flex: 0 0 auto;
+  width: var(--w); aspect-ratio: 5 / 7; margin: 0 calc(var(--recouvre) / -2);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--fonda-bristol); color: var(--fonda-card-ink); text-decoration: none;
+  border: 0; border-radius: calc(var(--w) * .09);
+  box-shadow: inset 0 0 0 1px rgba(29,47,74,.12), inset 0 0 0 calc(var(--w) * .045) var(--fonda-bristol),
+              inset 0 0 0 calc(var(--w) * .052) var(--fonda-amber),
+              0 2px 0 rgba(0,0,0,.2), 0 18px 30px -14px rgba(0,0,0,.75);
+  font-family: 'Poppins', var(--font); font-weight: 800; font-size: calc(var(--w) * .36); letter-spacing: -1px;
+  transform-origin: 50% 120%;
+  transform: translateY(var(--y)) rotate(var(--r));
+  transition: transform .22s cubic-bezier(.23,1,.32,1), box-shadow .22s ease;
+  animation: fonda-eventail .62s cubic-bezier(.23,1,.32,1) both;
+  animation-delay: calc(80ms + var(--oa, 0) * 60ms);
 }
-#fondaRoot .fonda-niveau-picker__bouton:hover,
+/* Index de coin, comme une vraie carte : en haut à gauche, et retourné en bas à droite. */
+#fondaRoot .fonda-niveau-picker__bouton::before,
+#fondaRoot .fonda-niveau-picker__bouton::after {
+  content: attr(data-niveau); position: absolute;
+  font-size: calc(var(--w) * .13); letter-spacing: 0; line-height: 1; color: var(--fonda-amber);
+}
+#fondaRoot .fonda-niveau-picker__bouton::before { top: calc(var(--w) * .1); left: calc(var(--w) * .11); }
+#fondaRoot .fonda-niveau-picker__bouton::after { bottom: calc(var(--w) * .1); right: calc(var(--w) * .11); transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) {
+  #fondaRoot .fonda-niveau-picker__bouton:hover {
+    z-index: 5;
+    transform: translateY(calc(var(--y) - var(--w) * .16)) rotate(calc(var(--r) * .4)) scale(1.05);
+    box-shadow: inset 0 0 0 1px rgba(29,47,74,.12), inset 0 0 0 calc(var(--w) * .045) var(--fonda-bristol),
+                inset 0 0 0 calc(var(--w) * .052) var(--fonda-amber),
+                0 2px 0 rgba(0,0,0,.2), 0 30px 40px -16px rgba(0,0,0,.8);
+  }
+}
+#fondaRoot .fonda-niveau-picker__bouton:active { transform: translateY(var(--y)) rotate(var(--r)) scale(.97); }
 #fondaRoot .fonda-niveau-picker__bouton:focus-visible {
-  transform: translateY(-4px); box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 22px 34px -12px rgba(0,0,0,.7);
+  z-index: 5; outline: 3px solid var(--fonda-amber); outline-offset: 4px;
+  transform: translateY(calc(var(--y) - var(--w) * .16)) rotate(calc(var(--r) * .4));
 }
-#fondaRoot .fonda-niveau-picker__bouton:focus-visible { outline: 3px solid var(--fonda-amber); outline-offset: 3px; }
+@keyframes fonda-eventail {
+  from { transform: translateX(calc(var(--o, 0) * (var(--recouvre) - var(--w)))) translateY(0) rotate(0deg); }
+}
 
 /* --- Invitation « crayon et feuille » au-dessus de la fiche ------------------------- */
 #fondaRoot .fonda-crayon {
@@ -1260,13 +1297,13 @@ body[data-theme="fonda"] .footer { border-top: 1px solid var(--fonda-line); colo
 @keyframes fonda-crayon-trait { to { clip-path: inset(0 0 0 0); } }
 
 @media (max-width: 480px) {
-  #fondaRoot .fonda-niveau-picker__grille { grid-template-columns: repeat(2, 1fr); }
   #fondaRoot .fonda-crayon { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #fondaRoot .fonda-niveau-picker__bouton { transition: none; }
+  #fondaRoot .fonda-niveau-picker__bouton { transition: none; animation: none; }
   #fondaRoot .fonda-niveau-picker__bouton:hover,
-  #fondaRoot .fonda-niveau-picker__bouton:focus-visible { transform: none; }
+  #fondaRoot .fonda-niveau-picker__bouton:focus-visible,
+  #fondaRoot .fonda-niveau-picker__bouton:active { transform: translateY(var(--y)) rotate(var(--r)); }
   #fondaRoot .fonda-crayon__icone { animation: none; }
   #fondaRoot .fonda-crayon__trait { animation: none; clip-path: none; }
 }
@@ -1506,3 +1543,19 @@ body[data-theme="fonda"] .footer { border-top: 1px solid var(--fonda-line); colo
   .nlm-card.flipped .nlm-card__inner { animation: none; transform: rotateY(180deg); }
   .nlm-card--arrive .nlm-card__inner { animation: none; }
 }
+
+/* ==========================================================================
+   FONDA — temple de la craie (01/01/2027) : js/temple.js
+   Tableau au-dessus de la carte ; une colonne par carte réussie, le fronton à la fin.
+   Taille bornée par la hauteur d'écran pour que la carte reste visible sur téléphone.
+   ========================================================================== */
+#fondaRoot .fonda-temple {
+  width: min(100%, 460px, calc(36vh * 4 / 3));
+  aspect-ratio: 4 / 3;
+  margin: 4px auto 18px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #1D2F4A;
+  box-shadow: inset 0 0 0 1px #31496B, 0 10px 24px -14px rgba(0, 0, 0, .55);
+}
+#fondaRoot .fonda-temple__scene { display: block; width: 100%; height: 100%; }
