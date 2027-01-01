@@ -616,14 +616,14 @@
     return p;
   }
 
-  // Temple de la craie (fonda/page/temple.js, maquette docs/box-fonda-design/prototype-temple/) :
+  // Temple de la craie (js/temple.js, décor hors périmètre du témoin comme js/chimney.js ; maquette docs/box-fonda-design/prototype-temple/) :
   // une colonne par carte réussie, le fronton DELAI_FRONTON_MS après la dernière carte, et
   // la page qui tremble à chaque impact. PUREMENT DÉCORATIF et jamais bloquant : chargé
   // après le rendu de la carte ; s'il échoue (hors ligne, pas de canvas), le défi continue
   // sans temple. Les colonnes gagnées avant la fin du chargement sont rejouées ensuite.
   const DELAI_FRONTON_MS = 2500;
-  const CHEMIN_MATTER = 'fonda/page/vendor/matter.min.js?v=1';
-  const CHEMIN_TEMPLE = 'fonda/page/temple.js?v=1';
+  const CHEMIN_MATTER = 'js/vendor/matter.min.js?v=1';
+  const CHEMIN_TEMPLE = 'js/temple.js?v=1';
 
   function preparerTemple(root, lot, entree) {
     const etat = { hote: null, instance: null, gagnees: new Set(), frontonDemande: false, minuteur: null };

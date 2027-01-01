@@ -586,7 +586,7 @@ describe('chargement des dépendances FONDA en conditions navigateur (aucun glob
     const journalScripts = [];
     const root = await demarrerBootstrap({ search: '?fonda=1&defi=defi_2026-w41_6e_resolution-problemes_nI', calendrier: CALENDRIER, journalScripts });
     // Le temple (décor) se charge APRÈS le moteur, hors du graphe du défi.
-    const DECOR = /^fonda\/page\/(vendor\/matter\.min|temple)\.js/;
+    const DECOR = /^js\/(vendor\/matter\.min|temple)\.js/;
     assert.deepEqual(journalScripts.filter((s) => !DECOR.test(s)), [...ORDRE, MOTEUR], 'moteur chargé en dernier, après résolution de l\'entrée');
     journalScripts.filter((s) => DECOR.test(s)).forEach((s) => {
       assert.ok(journalScripts.indexOf(s) > journalScripts.indexOf(MOTEUR), `${s} chargé avant le moteur`);
@@ -595,7 +595,7 @@ describe('chargement des dépendances FONDA en conditions navigateur (aucun glob
     assert.match(texteDe(root), /Carte 1 \/ 6/);
   });
 
-  for (const fichier of ['fonda/page/vendor/matter.min.js', 'fonda/page/temple.js']) {
+  for (const fichier of ['js/vendor/matter.min.js', 'js/temple.js']) {
     test(`échec réseau du temple (${fichier}) : le défi continue, sans message d'erreur`, async () => {
       const root = await demarrerBootstrap({ search: `?fonda=1&page=carte&set=${SET_CONSIGNE_NI}`, echecs: new Set([fichier]) });
       assert.match(texteDe(root), /Carte 1 \//);

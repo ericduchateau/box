@@ -2,7 +2,7 @@
 // (maquette validée par Éric), sans son quiz de démonstration. Chaque carte réussie fait
 // tomber une colonne dessinée à la craie ; à la fin du paquet, le fronton tombe et se pose
 // (ou se cale de travers) selon les colonnes gagnées. Physique : matter.js 0.19
-// (fonda/page/vendor/matter.min.js, copie locale). À chaque impact, toute la page tremble.
+// (js/vendor/matter.min.js, copie locale). À chaque impact, toute la page tremble.
 //
 // Purement décoratif : aucune écriture, aucun événement, aucun lien avec la correction.
 // S'il manque quoi que ce soit (canvas, matter.js), le défi continue sans temple.

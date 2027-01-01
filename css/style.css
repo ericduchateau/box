@@ -1545,7 +1545,7 @@ body[data-theme="fonda"] .footer { border-top: 1px solid var(--fonda-line); colo
 }
 
 /* ==========================================================================
-   FONDA — temple de la craie (01/01/2027) : fonda/page/temple.js
+   FONDA — temple de la craie (01/01/2027) : js/temple.js
    Tableau au-dessus de la carte ; une colonne par carte réussie, le fronton à la fin.
    Taille bornée par la hauteur d'écran pour que la carte reste visible sur téléphone.
    ========================================================================== */
